@@ -1,49 +1,86 @@
 {
-  "title": "Domain Tech Stack, Security & AI-Readiness Intel Input",
+  "title": "Domain Tech Stack, Hidden SaaS, AI-Readiness & Change Monitor Input",
   "type": "object",
   "schemaVersion": 1,
   "properties": {
     "domains": {
       "title": "Target Domains or URLs",
       "type": "array",
-      "description": "List of company domains or URLs to enrich (e.g. 'stripe.com', 'https://linear.app/pricing'). Duplicates and paths are normalized automatically.",
+      "description": "Company domains or URLs to audit (e.g. 'stripe.com', 'linear.app'). Subdomains automatically query root DNS/RDAP.",
       "editor": "stringList",
-      "prefill": ["stripe.com", "shopify.com", "linear.app"]
+      "prefill": ["stripe.com", "linear.app"]
+    },
+    "trackChanges": {
+      "title": "Enable Persistent Change Tracking (Diff Alerts)",
+      "type": "boolean",
+      "description": "Compare each run against prior snapshots in an Apify Named Key-Value Store to detect newly added/removed SaaS, ad pixels, email migrations, /pricing launches, and security drops (2-run hysteresis prevents false removal alerts).",
+      "default": false
+    },
+    "stateStoreName": {
+      "title": "Change Tracking Store Name",
+      "type": "string",
+      "editor": "textfield",
+      "description": "Persistent Apify Key-Value Store name for Diff baselines (auto-sanitized to lowercase a-z, 0-9, hyphens).",
+      "default": "domain-intel-state"
+    },
+    "onlyOutputChanges": {
+      "title": "Output Changed Domains Only",
+      "type": "boolean",
+      "description": "When Change Tracking is ON, emit only domains with material changes (plus initial baselines on first run when emitBaselineOnFirstRun is true).",
+      "default": false
+    },
+    "emitBaselineOnFirstRun": {
+      "title": "Emit Baseline Snapshot on First Run",
+      "type": "boolean",
+      "description": "Outputs baseline_initialized records on a domain's first tracked check (has_changes=false so webhooks never spam).",
+      "default": true
+    },
+    "outputProfile": {
+      "title": "Output Profile (Standard vs Compact for AI Agents)",
+      "type": "string",
+      "editor": "select",
+      "description": "Use 'standard' for full Clay/n8n enrichment or 'compact' (~60% smaller JSON) for LLM/MCP agents.",
+      "enum": ["standard", "compact"],
+      "enumTitles": [
+        "Standard (Full fields + Evidence Snippets — Best for Clay/n8n)",
+        "Compact (High-signal summary — Best for AI Agents / MCP)"
+      ],
+      "default": "standard"
     },
     "includeDns": {
       "title": "Inspect DNS (MX, TXT Hidden SaaS, NS, DMARC)",
       "type": "boolean",
-      "description": "Query DNS-over-HTTPS to detect email provider (Google Workspace / Microsoft 365), DNS host, SPF/DMARC security, and hidden internal SaaS verification records.",
+      "description": "Query DoH for email provider, DNS host, SPF/DMARC, and 85+ hidden SaaS tools with raw TXT evidence snippets.",
       "default": true
     },
     "includeAiReadiness": {
       "title": "Audit AI-Readiness (llms.txt & AI Bot Rules)",
       "type": "boolean",
-      "description": "Check for /llms.txt, JSON-LD structured data, and robots.txt rules for GPTBot, ClaudeBot, PerplexityBot, and Google-Extended.",
+      "description": "Check /llms.txt, JSON-LD, and robots.txt policies for GPTBot, ClaudeBot, PerplexityBot, and Google-Extended.",
       "default": true
     },
     "includeTls": {
       "title": "Inspect TLS Certificate & Expiry",
       "type": "boolean",
-      "description": "Check TLS protocol version, certificate issuer, and days until SSL expiry.",
+      "description": "Inspect TLS version, certificate issuer, and days left before SSL expiry.",
       "default": true
     },
     "includeRdap": {
       "title": "Lookup Domain Age & Registrar (RDAP)",
       "type": "boolean",
-      "description": "Query official RDAP registry data to detect domain creation date, age in years (startup vs. enterprise signal), and registrar.",
+      "description": "Query RDAP for domain creation date, age in years, and registrar.",
       "default": true
     },
     "flattenOutput": {
-      "title": "Flatten Output for Clay / n8n / Google Sheets",
+      "title": "Flatten Output for Clay / n8n / Sheets",
       "type": "boolean",
-      "description": "Keep top-level fields flat (comma-joined lists alongside structured fields) for zero-code CSV/Clay/n8n column mapping.",
+      "description": "Include flat comma-joined summary fields alongside arrays for zero-code CSV/Clay mapping.",
       "default": true
     },
     "maxConcurrency": {
       "title": "Max Concurrent Domains",
       "type": "integer",
-      "description": "Number of domains analyzed in parallel (1-25). Lightweight HTTP/DoH uses minimal compute.",
+      "description": "Number of domains analyzed concurrently (1-25).",
       "default": 10,
       "minimum": 1,
       "maximum": 25
@@ -51,7 +88,7 @@
     "timeoutSeconds": {
       "title": "Request Timeout (Seconds)",
       "type": "integer",
-      "description": "Per-network-request timeout in seconds.",
+      "description": "Per-request timeout in seconds (3-30).",
       "default": 8,
       "minimum": 3,
       "maximum": 30

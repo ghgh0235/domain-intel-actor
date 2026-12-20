@@ -1,6 +1,6 @@
-# Domain Tech Stack, Email, Hidden SaaS, Security & AI-Readiness Intel
+# Domain Tech Stack, Hidden SaaS, Security, AI-Readiness & Change Monitor (v4.0)
 
-A fast, pay-per-domain **BuiltWith & Wappalyzer alternative** for B2B enrichment. Give it any list of company domains or URLs and get back **email provider (Google Workspace / Microsoft 365), hidden internal SaaS from DNS TXT records, web tech stack, SPF/DMARC/SSL security score, and AI-readiness (`llms.txt` & AI crawler rules)** in flat, **Clay, n8n, Make, CRM, and MCP-ready JSON**.
+A fast, verifiable **BuiltWith & Wappalyzer alternative** with **built-in Change Tracking (Diff alerts)** and **raw evidence snippets**. Give it any list of company domains or URLs and get back **150+ web technologies, 85+ hidden internal SaaS from DNS TXT records (with exact TXT proof), RDAP domain age, email provider, SPF/DMARC/SSL security score, AI-readiness (`/llms.txt` & AI bot policy), parked-domain detection, and weekly SaaS/GTM change diffs** in flat **Clay, n8n, Make, CRM, and MCP-ready JSON**.
 
 > **Lightweight & high-margin architecture:** Runs purely on concurrent HTTP + DNS-over-HTTPS—no headless browser and no residential proxies required. Verified on Apify Cloud at **~3 seconds per batch with near-zero platform compute cost**.
 
@@ -11,9 +11,11 @@ A fast, pay-per-domain **BuiltWith & Wappalyzer alternative** for B2B enrichment
 | Capability | Typical Tech Lookup Tools | This Actor (`domain-intel-actor`) |
 | :--- | :--- | :--- |
 | **Web Tech Stack (150+ signatures)** | 110–300 | **Yes (150+)** — Next.js, Shopify, Webflow, Framer, Stripe, PostHog, Clerk, Auth0, GA4, Meta/TikTok/Reddit Pixels, OneTrust, Algolia, etc. |
-| **Hidden Internal SaaS via DNS TXT** | Usually missing | **Yes (85+ tools)** — HubSpot, Salesforce, Slack, Notion, Atlassian, OpenAI, Anthropic, Postmark, Klaviyo, Okta, Vanta, DocuSign |
-| **Actionable Outbound Pitch Triggers** | Never included | **Included (`outreach_triggers`, `outreach_hook`)** — auto-flags `MISSING_DMARC`, `MISSING_LLMS_TXT`, `SHOPIFY_WITHOUT_KLAVIYO`, `SSL_EXPIRING_SOON` |
-| **Fair Billing (Failed / Blocked URLs)** | Varies | **Free on failure** — unreachable or blocked domains are never billed |
+| **Hidden Internal SaaS via DNS TXT** | Usually missing | **Yes (85+ tools) + Raw TXT Proof** — HubSpot, Salesforce, Slack, Notion, OpenAI, Anthropic, Postmark, Klaviyo, Okta, Vanta, DocuSign (`hidden_saas_evidence`) |
+| **Persistent Change Tracking (Diff)** | Expensive enterprise add-on | **Built-in (`trackChanges: true`)** — detects newly added/removed SaaS (with 2-run hysteresis), ad spend starts, `/pricing` launches, email migrations & security drops |
+| **Actionable Outbound Pitch Triggers** | Never included | **Included (`outreach_triggers`, `outreach_hook`)** — auto-flags `MISSING_DMARC`, `MISSING_LLMS_TXT`, `SHOPIFY_WITHOUT_KLAVIYO`, `SSL_EXPIRING_SOON`, `PARKED_OR_FOR_SALE` |
+| **AI Agent Compact Mode (`outputProfile`)** | Bloated JSON | **`compact` profile (~60% fewer tokens)** built specifically for Apify MCP / LLM agents |
+| **Fair Billing (Failed / Blocked URLs)** | Varies | **Atomic PPE — Free on failure** (`$1.50 / 1,000` domains; unreachable/WAF-blocked domains are never billed) |
 | **Domain Age & Registrar (RDAP)** | Separate WHOIS API | **Included** — registration date, `domain_age_years` (startup vs. enterprise filter), registrar |
 | **Official Social Links** | Separate scraper | **Included** — LinkedIn company page, X/Twitter, GitHub, YouTube auto-extracted |
 | **Email & DNS Infrastructure** | Separate tool needed | **Included** — Google Workspace, Microsoft 365, Proofpoint, Mimecast, Cloudflare, Route 53 |
@@ -134,8 +136,22 @@ A fast, pay-per-domain **BuiltWith & Wappalyzer alternative** for B2B enrichment
 | `gptbot_policy` / `claudebot_policy` | string | `allowed`, `partial`, or `blocked` parsed directly from `robots.txt` |
 | `domain_age_years` / `domain_registrar` | number / string | Official RDAP registration age in years (`domain_created_date`) and registrar |
 | `linkedin_url` / `x_twitter_url` / `github_url` | string | Official company social & developer links extracted from homepage |
-| `outreach_triggers` / `outreach_hook` | array / string | Ready-to-use sales/agency pitch flags (`MISSING_DMARC`, `MISSING_LLMS_TXT`, `SHOPIFY_WITHOUT_KLAVIYO`, etc.) |
+| `outreach_triggers` / `outreach_hook` | array / string | Ready-to-use sales/agency pitch flags (`MISSING_DMARC`, `MISSING_LLMS_TXT`, `SHOPIFY_WITHOUT_KLAVIYO`, `PARKED_OR_FOR_SALE`) |
+| `evidence_snippets` / `evidence_summary` | array / string | Exact raw DNS TXT / HTML script proof for detected tools so SDRs can verify in 1 second |
+| `change_status` / `has_changes` / `diff_summary` | string / bool / string | When `trackChanges: true`: `baseline_initialized`, `changed`, `unchanged`, or `degraded_skipped` plus exact added/removed SaaS & GTM changes |
 | `has_careers_page` / `has_pricing_page` / `has_docs_page` | boolean | High-intent B2B company maturity signals from homepage links |
+
+---
+
+## Transparent Monthly Monitoring Cost Guide (`$1.50 / 1,000` domains)
+
+| Workflow | Frequency | Domains / Run | Est. Event Cost / Month |
+| :--- | :--- | :--- | :--- |
+| **One-off Clay / CSV enrichment** | 1× | 1,000 domains | **\$1.50** |
+| **Weekly target-account Diff monitor** (`trackChanges: true`) | 4× / month | 500 accounts | **\$3.00 / mo** |
+| **Weekly change-only webhook alerts** (`onlyOutputChanges: true`, ~10% change/wk) | 4× / month | 1,000 accounts | **\$1.50 baseline + ~\$0.60 / mo** |
+
+*Unreachable, timed-out, or WAF-blocked domains are always **\$0** and never overwrite healthy Diff baselines.*
 
 ---
 

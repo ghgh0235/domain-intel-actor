@@ -20,6 +20,9 @@
           "has_llms_txt",
           "ai_readiness_score",
           "outreach_hook",
+          "evidence_summary",
+          "change_status",
+          "diff_summary",
           "linkedin_url",
           "page_title"
         ]
@@ -41,6 +44,9 @@
           "has_llms_txt": { "label": "llms.txt", "format": "boolean" },
           "ai_readiness_score": { "label": "AI Score", "format": "number" },
           "outreach_hook": { "label": "Outreach Hook", "format": "text" },
+          "evidence_summary": { "label": "Raw Evidence", "format": "text" },
+          "change_status": { "label": "Diff Status", "format": "text" },
+          "diff_summary": { "label": "Changes Since Last Run", "format": "text" },
           "linkedin_url": { "label": "LinkedIn", "format": "link" },
           "page_title": { "label": "Title", "format": "text" }
         }

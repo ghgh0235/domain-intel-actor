@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import datetime as dt
+import gzip
 import html as html_lib
 import ipaddress
 import json
@@ -21,7 +22,11 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
-USER_AGENT = "Mozilla/5.0 (compatible; DomainIntelBot/1.0; +https://apify.com)"
+SCHEMA_VERSION = "4.0"
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 DOH_ENDPOINTS = (
     "https://cloudflare-dns.com/dns-query",
     "https://dns.google/resolve",
@@ -184,11 +189,11 @@ WEB_TECH_PATTERNS: list[tuple[str, str, str]] = [
     ("Framework", "Vite", r"/@vite/client|vite-plugin"),
     # CMS, Site Builders & Docs Platforms
     ("CMS", "WordPress", r"/wp-content/|/wp-includes/|generator\"?\s+content=\"?wordpress"),
-    ("CMS", "Webflow", r"webflow\.com|data-wf-site|data-wf-page"),
+    ("CMS", "Webflow", r"assets-global\.website-files\.com|cdn\.prod\.website-files\.com|data-wf-site|data-wf-page|generator\"?\s+content=\"?webflow"),
     ("CMS", "Framer", r"framerusercontent\.com|generator\"?\s+content=\"?framer"),
     ("CMS", "Ghost", r"generator\"?\s+content=\"?ghost|ghost-portal"),
     ("CMS", "Wix", r"static\.wixstatic\.com|x-wix-request-id"),
-    ("CMS", "Squarespace", r"static1\.squarespace\.com|squarespace\.com"),
+    ("CMS", "Squarespace", r"static1\.squarespace\.com|assets\.squarespace\.com|x-servedby:\s*squarespace"),
     ("CMS", "Drupal", r"drupal\.settings|/sites/default/files/|x-generator:\s*drupal"),
     ("CMS", "Joomla", r"generator\"?\s+content=\"?joomla|/media/jui/"),
     ("CMS", "Contentful", r"ctfassets\.net|images\.ctfassets\.net"),
@@ -240,16 +245,16 @@ WEB_TECH_PATTERNS: list[tuple[str, str, str]] = [
     ("Payments", "Recurly", r"js\.recurly\.com"),
     ("Payments", "Toss Payments", r"js\.tosspayments\.com"),
     ("Payments", "PortOne (Iamport)", r"cdn\.iamport\.kr|cdn\.portone\.io"),
-    ("Auth/Backend", "Auth0", r"cdn\.auth0\.com|auth0\.com"),
+    ("Auth/Backend", "Auth0", r"cdn\.auth0\.com|auth0-spa-js|auth0\.min\.js"),
     ("Auth/Backend", "Clerk", r"clerk\.accounts\.dev|clerk\.browser\.js"),
     ("Auth/Backend", "Supabase", r"\.supabase\.co"),
     ("Auth/Backend", "Firebase", r"gstatic\.com/firebasejs|firebaseapp\.com"),
     ("Auth/Backend", "Okta", r"oktacdn\.com"),
     # Analytics, Product & Experimentation
-    ("Analytics", "Google Analytics 4", r"googletagmanager\.com/gtag/js|g-[a-z0-9]{8,}"),
-    ("Analytics", "Google Tag Manager", r"googletagmanager\.com/gtm\.js|gtm-[a-z0-9]{5,}"),
-    ("Analytics", "PostHog", r"posthog\.com|us\.i\.posthog|eu\.i\.posthog"),
-    ("Analytics", "Mixpanel", r"cdn\.mxpnl\.com|mixpanel"),
+    ("Analytics", "Google Analytics 4", r"googletagmanager\.com/gtag/js|gtag\s*\(\s*['\"]config['\"]\s*,\s*['\"]g-[a-z0-9]{8,12}['\"]|['\"]g-[a-z0-9]{10}['\"]"),
+    ("Analytics", "Google Tag Manager", r"googletagmanager\.com/gtm\.js|\bgtm-[a-z0-9]{5,10}\b"),
+    ("Analytics", "PostHog", r"us\.i\.posthog\.com|eu\.i\.posthog\.com|app\.posthog\.com/static|posthog\.init\("),
+    ("Analytics", "Mixpanel", r"cdn\.mxpnl\.com|mixpanel\.init\("),
     ("Analytics", "Amplitude", r"cdn\.amplitude\.com|api2\.amplitude\.com"),
     ("Analytics", "Segment", r"cdn\.segment\.com/analytics"),
     ("Analytics", "Heap", r"cdn\.heapanalytics\.com"),
@@ -270,7 +275,7 @@ WEB_TECH_PATTERNS: list[tuple[str, str, str]] = [
     ("Analytics", "Statsig", r"statsigapi\.net"),
     # Advertising & Attribution Pixels
     ("Ads", "Meta Pixel", r"connect\.facebook\.net/.*/fbevents\.js|fbq\("),
-    ("Ads", "Google Ads", r"googleadservices\.com/pagead/conversion|aw-\d{7,}"),
+    ("Ads", "Google Ads", r"googleadservices\.com/pagead/conversion|\baw-\d{7,12}\b"),
     ("Ads", "LinkedIn Insight", r"snap\.licdn\.com/li\.lms-analytics"),
     ("Ads", "TikTok Pixel", r"analytics\.tiktok\.com"),
     ("Ads", "X (Twitter) Pixel", r"static\.ads-twitter\.com/uwt\.js"),
@@ -311,10 +316,10 @@ WEB_TECH_PATTERNS: list[tuple[str, str, str]] = [
     ("Security/Compliance", "Cookiebot", r"consent\.cookiebot\.com"),
     ("Security/Compliance", "CookieYes", r"cdn-cookieyes\.com"),
     ("Security/Compliance", "Osano", r"cmp\.osano\.com"),
-    ("Observability", "Sentry", r"browser\.sentry-cdn\.com|sentry\.io"),
+    ("Observability", "Sentry", r"browser\.sentry-cdn\.com|ingest\.sentry\.io|sentry\.init\("),
     ("Observability", "Datadog RUM", r"datadoghq-browser-agent|datadoghq\.com/datadog-rum"),
     ("Observability", "New Relic", r"js-agent\.newrelic\.com"),
-    ("Observability", "Bugsnag", r"d2wy8f7a9ursnm\.cloudfront\.net|bugsnag"),
+    ("Observability", "Bugsnag", r"d2wy8f7a9ursnm\.cloudfront\.net|bugsnag\.min\.js|bugsnag\.start\("),
     ("Search/Media", "Algolia", r"algoliasearch|algolia\.net|docsearch"),
     ("Search/Media", "Wistia", r"fast\.wistia\.com"),
     ("Search/Media", "Vimeo", r"player\.vimeo\.com"),
@@ -345,6 +350,24 @@ META_DESC_RE = re.compile(
     re.I,
 )
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+SCRIPT_STYLE_RE = re.compile(r"<(?:script|style|noscript)[^>]*>.*?</(?:script|style|noscript)>", re.I | re.S)
+PARKED_NS_RE = re.compile(
+    r"sedoparking\.com|parkingcrew\.net|bodis\.com|dan\.com|afternic\.com|above\.com|cashparking|undeveloped\.com",
+    re.I,
+)
+PARKED_HTML_RE = re.compile(
+    r"this domain (?:is )?for sale|buy this domain|inquire about this domain|domain has expired|"
+    r"parked free, courtesy of|sedo\.com/search|dan\.com/buy-domain|afternic\.com/forsale|hugedomains\.com/domain_profile",
+    re.I,
+)
+WAF_CHALLENGE_RE = re.compile(
+    r"just a moment\.\.\.|checking your browser before accessing|cf-browser-verification|attention required! \| cloudflare",
+    re.I,
+)
+TWO_PART_TLDS = frozenset(
+    {"co.uk", "org.uk", "ac.uk", "com.au", "net.au", "co.kr", "or.kr", "go.kr", "co.jp", "ne.jp", "com.br", "com.sg", "co.nz", "co.in", "com.mx"}
+)
+ALLOWED_PORTS = frozenset({None, 80, 443})
 SOCIAL_LINK_PATTERNS: dict[str, re.Pattern[str]] = {
     "linkedin_url": re.compile(r"https?://(?:www\.)?linkedin\.com/(?:company|school)/[a-zA-Z0-9\-_%]+/?", re.I),
     "x_twitter_url": re.compile(r"https?://(?:www\.)?(?:x\.com|twitter\.com)/(?!intent/|share\b|home\b|search\b)[a-zA-Z0-9_]{2,30}/?", re.I),
@@ -384,31 +407,38 @@ BLOCKED_HOST_SUFFIXES = (".local", ".internal", ".localhost", ".lan", ".home.arp
 MAX_REDIRECTS = 5
 
 
+def _registrable_domain(host: str) -> str:
+    """Best-effort registrable root domain (e.g. 'app.stripe.com' -> 'stripe.com', 'shop.foo.co.uk' -> 'foo.co.uk')."""
+    parts = [p for p in (host or "").strip().lower().strip(".").split(".") if p]
+    if len(parts) <= 2:
+        return ".".join(parts)
+    if ".".join(parts[-2:]) in TWO_PART_TLDS and len(parts) >= 3:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
 def _is_non_public_ip(ip_str: str) -> bool:
-    """Return True if IP address is private, loopback, link-local, multicast, or reserved."""
+    """Return True if IP address is non-global (private, loopback, link-local, CGNAT, IPv4-mapped private, etc.)."""
     try:
         ip = ipaddress.ip_address(ip_str.strip("[]"))
     except ValueError:
         return False
-    return bool(
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return not ip.is_global
 
 
-def validate_public_host(host: str) -> tuple[bool, str | None]:
-    """Validate that a target hostname/IP is public and safe against SSRF."""
+def validate_public_host(host: str, port: int | None = None) -> tuple[bool, str | None]:
+    """Validate that a target hostname/IP and port are public and safe against SSRF."""
     h = (host or "").strip().lower().strip(".")
     if not h:
         return False, "Empty host"
+    if port not in ALLOWED_PORTS:
+        return False, f"Blocked non-standard port: {port}"
     if h == "localhost" or any(h.endswith(sfx) for sfx in BLOCKED_HOST_SUFFIXES):
         return False, f"Blocked local/internal host: {h}"
 
-    # Direct IP literal check (IPv4/IPv6 including cloud metadata 169.254.169.254)
+    # Direct IP literal check (IPv4/IPv6 including cloud metadata 169.254.169.254 & CGNAT)
     clean_ip = h.strip("[]")
     try:
         ipaddress.ip_address(clean_ip)
@@ -418,7 +448,7 @@ def validate_public_host(host: str) -> tuple[bool, str | None]:
     except ValueError:
         pass
 
-    # DNS resolution check (blocks domains resolving to internal/metadata IPs)
+    # DNS resolution check (blocks domains resolving to internal/metadata/CGNAT IPs)
     try:
         infos = socket.getaddrinfo(h, None, proto=socket.IPPROTO_TCP)
         for info in infos:
@@ -426,16 +456,18 @@ def validate_public_host(host: str) -> tuple[bool, str | None]:
             if _is_non_public_ip(resolved_ip):
                 return False, f"Blocked host resolving to non-public IP: {resolved_ip}"
     except socket.gaierror:
-        # Let downstream HTTP/DoH report reachability cleanly when offline/unresolvable
+        # Let downstream HTTP/DoH report reachability cleanly when offline/NXDOMAIN
         pass
-    except Exception:
-        pass
+    except Exception as exc:
+        return False, f"Host validation failed: {str(exc)[:80]}"
 
     return True, None
 
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Enforce http/https scheme and public-host SSRF checks on every redirect hop."""
+    """Enforce http/https scheme, port allowlist, redirect cap, and SSRF checks on every redirect hop."""
+
+    max_redirections = MAX_REDIRECTS
 
     def __init__(self, allow_loopback: bool = False) -> None:
         super().__init__()
@@ -446,7 +478,7 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         if parsed.scheme not in ("http", "https"):
             raise urllib.error.URLError(f"Blocked unsafe redirect scheme: {parsed.scheme}")
         if not self.allow_loopback:
-            ok, reason = validate_public_host(parsed.hostname or "")
+            ok, reason = validate_public_host(parsed.hostname or "", parsed.port)
             if not ok:
                 raise urllib.error.URLError(f"SSRF redirect blocked: {reason}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -460,7 +492,7 @@ def _open_url(req: urllib.request.Request, timeout: float, allow_loopback: bool 
 
     host = parsed.hostname or ""
     if not allow_loopback:
-        ok, reason = validate_public_host(host)
+        ok, reason = validate_public_host(host, parsed.port)
         if not ok:
             raise urllib.error.URLError(f"SSRF blocked: {reason}")
 
@@ -470,6 +502,16 @@ def _open_url(req: urllib.request.Request, timeout: float, allow_loopback: bool 
     else:
         opener = urllib.request.build_opener(redirect_handler)
     return opener.open(req, timeout=timeout)
+
+
+def _decode_response_body(raw_bytes: bytes, content_encoding: str, max_bytes: int) -> str:
+    enc = (content_encoding or "").lower()
+    if "gzip" in enc and raw_bytes[:2] == b"\x1f\x8b":
+        try:
+            raw_bytes = gzip.decompress(raw_bytes)[:max_bytes]
+        except Exception:
+            pass
+    return raw_bytes[:max_bytes].decode("utf-8", errors="replace")
 
 
 def fetch_http(
@@ -485,15 +527,17 @@ def fetch_http(
             "User-Agent": USER_AGENT,
             "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9",
+            "Accept-Encoding": "gzip, identity",
         },
         method="GET",
     )
     start = time.perf_counter()
     try:
         with _open_url(req, timeout=timeout, allow_loopback=allow_loopback) as resp:
-            body = resp.read(max_bytes).decode("utf-8", errors="replace")
-            elapsed = round((time.perf_counter() - start) * 1000.0, 1)
+            raw_bytes = resp.read(max_bytes)
             headers = {k.lower(): v for k, v in resp.headers.items()}
+            body = _decode_response_body(raw_bytes, headers.get("content-encoding", ""), max_bytes)
+            elapsed = round((time.perf_counter() - start) * 1000.0, 1)
             return {
                 "ok": True,
                 "status": resp.status,
@@ -505,11 +549,12 @@ def fetch_http(
             }
     except urllib.error.HTTPError as err:
         elapsed = round((time.perf_counter() - start) * 1000.0, 1)
+        headers = {k.lower(): v for k, v in err.headers.items()} if err.headers else {}
         try:
-            body = err.read(max_bytes).decode("utf-8", errors="replace")
+            raw_bytes = err.read(max_bytes)
+            body = _decode_response_body(raw_bytes, headers.get("content-encoding", ""), max_bytes)
         except Exception:
             body = ""
-        headers = {k.lower(): v for k, v in err.headers.items()} if err.headers else {}
         return {
             "ok": False,
             "status": err.code,
@@ -585,9 +630,17 @@ def inspect_dns_records(
             break
 
     hidden_saas: list[str] = []
+    hidden_saas_evidence: dict[str, str] = {}
     for pat, saas_name in TXT_SAAS_PATTERNS:
-        if re.search(pat, txt_blob, re.I) and saas_name not in hidden_saas:
-            hidden_saas.append(saas_name)
+        if saas_name in hidden_saas:
+            continue
+        for raw_txt in txt_records:
+            if re.search(pat, raw_txt, re.I):
+                hidden_saas.append(saas_name)
+                hidden_saas_evidence[saas_name] = raw_txt[:110]
+                break
+
+    is_parked_ns = bool(PARKED_NS_RE.search(ns_blob))
 
     spf_record = next((r for r in txt_records if r.lower().startswith("v=spf1")), None)
     spf_status = "missing"
@@ -609,6 +662,8 @@ def inspect_dns_records(
         "email_provider": email_provider,
         "dns_provider": dns_provider,
         "hidden_saas": hidden_saas,
+        "hidden_saas_evidence": hidden_saas_evidence,
+        "is_parked_ns": is_parked_ns,
         "spf_status": spf_status,
         "dmarc_policy": dmarc_policy,
         "mx_count": len(mx_records),
@@ -617,16 +672,29 @@ def inspect_dns_records(
 
 
 def inspect_rdap(domain: str, timeout: float = 6.0) -> dict[str, Any]:
-    """Query public RDAP protocol (rdap.org) for domain registration age and registrar."""
-    req = urllib.request.Request(
-        f"{RDAP_ENDPOINT}{urllib.parse.quote(domain)}",
-        headers={"Accept": "application/rdap+json, application/json", "User-Agent": USER_AGENT},
-        method="GET",
-    )
-    try:
-        with _open_url(req, timeout=timeout, allow_loopback=False) as resp:
-            data = json.loads(resp.read(200_000).decode("utf-8", errors="replace"))
-    except Exception:
+    """Query public RDAP (Verisign direct for .com/.net with rdap.org fallback) for domain age and registrar."""
+    qdom = urllib.parse.quote(domain)
+    endpoints: list[str] = []
+    if domain.endswith(".com"):
+        endpoints.append(f"https://rdap.verisign.com/com/v1/domain/{qdom}")
+    elif domain.endswith(".net"):
+        endpoints.append(f"https://rdap.verisign.com/net/v1/domain/{qdom}")
+    endpoints.append(f"{RDAP_ENDPOINT}{qdom}")
+
+    data: dict[str, Any] | None = None
+    for ep in endpoints:
+        req = urllib.request.Request(
+            ep,
+            headers={"Accept": "application/rdap+json, application/json", "User-Agent": "DomainIntelRDAP/4.0"},
+            method="GET",
+        )
+        try:
+            with _open_url(req, timeout=timeout, allow_loopback=False) as resp:
+                data = json.loads(resp.read(200_000).decode("utf-8", errors="replace"))
+                break
+        except Exception:
+            continue
+    if not data:
         return {
             "domain_created_date": None,
             "domain_expires_date": None,
@@ -727,12 +795,15 @@ def fingerprint_web_stack(headers: dict[str, str], body: str) -> dict[str, Any]:
             break
 
     detected: list[str] = []
+    web_tech_evidence: dict[str, str] = {}
     cms_ecom: list[str] = []
     analytics_ads: list[str] = []
     for category, name, pat in WEB_TECH_PATTERNS:
-        if re.search(pat, combined, re.I):
+        m = re.search(pat, combined, re.I)
+        if m:
             if name not in detected:
                 detected.append(name)
+                web_tech_evidence[name] = m.group(0)[:80]
             if category in ("CMS", "E-commerce") and name not in cms_ecom:
                 cms_ecom.append(name)
             if category in ("Analytics", "Ads") and name not in analytics_ads:
@@ -754,13 +825,14 @@ def fingerprint_web_stack(headers: dict[str, str], body: str) -> dict[str, Any]:
     has_pricing = bool(re.search(r'href=["\'][^"\']*/pricing', lower_body))
     has_docs = bool(re.search(r'href=["\'][^"\']*(/docs|docs\.|developers\.)', lower_body))
 
+    visible_body = SCRIPT_STYLE_RE.sub(" ", body)
     emails = sorted(
         {
             e.lower()
-            for e in EMAIL_RE.findall(body)
+            for e in EMAIL_RE.findall(visible_body)
             if not e.lower().endswith((".png", ".jpg", ".svg", ".webp", ".css", ".js"))
             and not re.match(r"^[0-9a-f]{20,}@", e.lower())
-            and not any(noise in e.lower().split("@", 1)[1] for noise in ("sentry.io", "errors.", "ingest.", "example.", "wixpress.com"))
+            and not any(noise in e.lower().split("@", 1)[1] for noise in ("sentry.io", "errors.", "ingest.", "example.", "wixpress.com", "onetrust.com", "intercom.io"))
         }
     )[:5]
 
@@ -777,9 +849,13 @@ def fingerprint_web_stack(headers: dict[str, str], body: str) -> dict[str, Any]:
         "referrer_policy": "referrer-policy" in headers,
     }
 
+    is_parked_html = bool(PARKED_HTML_RE.search(body[:80_000]))
+    is_waf_challenge = bool(WAF_CHALLENGE_RE.search(body[:20_000]))
+
     return {
         "cdn_hosting": cdn_hosting,
         "web_technologies": detected,
+        "web_tech_evidence": web_tech_evidence,
         "cms_ecommerce": ", ".join(cms_ecom) if cms_ecom else "Custom / None Detected",
         "analytics_ads": analytics_ads,
         "page_title": page_title,
@@ -788,6 +864,8 @@ def fingerprint_web_stack(headers: dict[str, str], body: str) -> dict[str, Any]:
         "has_careers_page": has_careers,
         "has_pricing_page": has_pricing,
         "has_docs_page": has_docs,
+        "is_parked_html": is_parked_html,
+        "is_waf_challenge": is_waf_challenge,
         "public_emails": emails,
         "social_links": social_links,
         "security_headers": security_headers,
@@ -877,6 +955,9 @@ def compute_scores(
 
 def build_outreach_triggers(
     http_status: int | None,
+    http_blocked: bool,
+    is_parked_domain: bool,
+    include_ai_readiness: bool,
     dns_info: dict[str, Any],
     tls_info: dict[str, Any],
     web: dict[str, Any],
@@ -885,14 +966,17 @@ def build_outreach_triggers(
     ai_bot_policy: dict[str, str],
 ) -> tuple[list[str], str]:
     """Generate actionable B2B outbound / agency pitch triggers and a 1-line outreach hook."""
-    http_ok = http_status is not None and 200 <= http_status < 400
+    if is_parked_domain:
+        return ["PARKED_OR_FOR_SALE"], "Domain appears parked or for sale; excluded from active outreach gaps."
+
+    http_ok = (http_status is not None and 200 <= http_status < 400) and (not http_blocked)
     has_dns = (
         dns_info.get("email_provider") not in (None, "", "No MX Record", "Skipped", "Unknown / Custom")
         or dns_info.get("dns_provider") not in (None, "", "Skipped", "Unknown / Custom")
         or bool(dns_info.get("hidden_saas"))
     )
     if not http_ok and not has_dns:
-        return [], "Domain unreachable or blocked; no verified gaps."
+        return [], "Domain unreachable or WAF-blocked; no verified gaps."
 
     triggers: list[str] = []
     notes: list[str] = []
@@ -915,7 +999,7 @@ def build_outreach_triggers(
         notes.append(f"SSL expires in {tls_info.get('tls_days_left')}d")
 
     if http_ok:
-        if not has_llms_txt:
+        if include_ai_readiness and not has_llms_txt:
             triggers.append("MISSING_LLMS_TXT")
             notes.append("missing /llms.txt for AI search")
 
@@ -923,7 +1007,7 @@ def build_outreach_triggers(
             triggers.append("MISSING_JSON_LD")
             notes.append("no JSON-LD structured schema")
 
-        if any(v == "blocked" for v in ai_bot_policy.values()):
+        if include_ai_readiness and any(v == "blocked" for v in ai_bot_policy.values()):
             triggers.append("AI_BOTS_BLOCKED")
             notes.append("blocking AI search crawlers in robots.txt")
 
@@ -945,46 +1029,90 @@ def build_outreach_triggers(
     return triggers, hook
 
 
+def compact_domain_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Compact LLM/MCP-friendly projection (~60% fewer tokens while keeping key B2B signals & evidence)."""
+    keys = (
+        "schema_version",
+        "domain",
+        "http_status",
+        "http_blocked",
+        "is_parked_domain",
+        "domain_age_years",
+        "email_provider",
+        "cdn_hosting",
+        "cms_ecommerce",
+        "hidden_saas_summary",
+        "web_tech_summary",
+        "security_score",
+        "dmarc_policy",
+        "has_llms_txt",
+        "ai_readiness_score",
+        "outreach_triggers_summary",
+        "outreach_hook",
+        "evidence_summary",
+        "linkedin_url",
+        "change_status",
+        "has_changes",
+        "diff_summary",
+        "error",
+    )
+    return {k: record[k] for k in keys if k in record}
+
+
 def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> dict[str, Any]:
     """Run full lightweight B2B intelligence audit on a single domain."""
     opts = options or AnalysisOptions()
     domain = normalize_domain(raw_domain)
     checked_at = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     if not domain:
-        return {"input": raw_domain, "domain": "", "error": "Invalid or empty domain", "checked_at_utc": checked_at}
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "input": raw_domain,
+            "domain": "",
+            "error": "Invalid or empty domain",
+            "checked_at_utc": checked_at,
+        }
 
     allow_loopback = bool(opts.base_url_override)
     if not allow_loopback:
         is_safe, reason = validate_public_host(domain)
         if not is_safe:
             return {
+                "schema_version": SCHEMA_VERSION,
                 "domain": domain,
                 "final_url": None,
                 "http_status": None,
+                "http_blocked": False,
+                "is_parked_domain": False,
                 "ttfb_ms": 0.0,
                 "checked_at_utc": checked_at,
                 "error": f"Blocked unsafe target (SSRF protection): {reason}",
             }
 
+    root_domain = _registrable_domain(domain)
     base_url = opts.base_url_override.rstrip("/") if opts.base_url_override else f"https://{domain}"
     timeout = opts.timeout_seconds
 
-    # Run independent network checks concurrently per domain
+    # Run independent network checks concurrently per domain (DNS & RDAP always on registrable root domain)
     with concurrent.futures.ThreadPoolExecutor(max_workers=7) as pool:
         fut_home = pool.submit(fetch_http, base_url, timeout, 350_000, allow_loopback)
         fut_tls = pool.submit(inspect_tls, domain, 443, timeout) if (opts.include_tls and not opts.base_url_override) else None
-        fut_rdap = pool.submit(inspect_rdap, domain, timeout) if (opts.include_rdap and not opts.base_url_override) else None
-        fut_mx = pool.submit(query_doh, domain, "MX", timeout) if (opts.include_dns and not opts.base_url_override) else None
-        fut_txt = pool.submit(query_doh, domain, "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
-        fut_ns = pool.submit(query_doh, domain, "NS", timeout) if (opts.include_dns and not opts.base_url_override) else None
-        fut_dmarc = pool.submit(query_doh, f"_dmarc.{domain}", "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_rdap = pool.submit(inspect_rdap, root_domain, timeout) if (opts.include_rdap and not opts.base_url_override) else None
+        fut_mx = pool.submit(query_doh, root_domain, "MX", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_txt = pool.submit(query_doh, root_domain, "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_ns = pool.submit(query_doh, root_domain, "NS", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_dmarc = pool.submit(query_doh, f"_dmarc.{root_domain}", "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
         fut_robots = pool.submit(fetch_http, f"{base_url}/robots.txt", timeout, 64_000, allow_loopback) if opts.include_ai_readiness else None
         fut_llms = pool.submit(fetch_http, f"{base_url}/llms.txt", timeout, 64_000, allow_loopback) if opts.include_ai_readiness else None
 
         home = fut_home.result()
+        used_www_fallback = False
         # Fallback to www. if apex failed to connect
         if home["status"] is None and not opts.base_url_override:
-            home = fetch_http(f"https://www.{domain}", timeout)
+            www_home = fetch_http(f"https://www.{domain}", timeout)
+            if www_home["status"] is not None:
+                home = www_home
+                used_www_fallback = True
 
         tls_info = fut_tls.result() if fut_tls else {"tls_ok": None, "tls_protocol": None, "tls_issuer": None, "tls_days_left": None, "tls_expiring_soon": False}
         rdap_info = (
@@ -999,6 +1127,8 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
                 "email_provider": "Skipped",
                 "dns_provider": "Skipped",
                 "hidden_saas": [],
+                "hidden_saas_evidence": {},
+                "is_parked_ns": False,
                 "spf_status": "skipped",
                 "dmarc_policy": "skipped",
                 "mx_count": 0,
@@ -1008,9 +1138,33 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         robots_res = fut_robots.result() if fut_robots else None
         llms_res = fut_llms.result() if fut_llms else None
 
+        # Keep TLS, robots.txt, and llms.txt consistent with working www. host on fallback
+        if used_www_fallback:
+            www_base = f"https://www.{domain}"
+            f_tls2 = pool.submit(inspect_tls, f"www.{domain}", 443, timeout) if (opts.include_tls and not tls_info.get("tls_ok")) else None
+            f_rob2 = pool.submit(fetch_http, f"{www_base}/robots.txt", timeout, 64_000, False) if opts.include_ai_readiness else None
+            f_llm2 = pool.submit(fetch_http, f"{www_base}/llms.txt", timeout, 64_000, False) if opts.include_ai_readiness else None
+            if f_tls2:
+                tls_info = f_tls2.result()
+            if f_rob2:
+                robots_res = f_rob2.result()
+            if f_llm2:
+                llms_res = f_llm2.result()
+
     web = fingerprint_web_stack(home["headers"], home["body"])
-    robots_body = robots_res["body"] if (robots_res and robots_res["status"] == 200) else ""
-    ai_bot_policy = parse_robots_ai_policy(robots_body) if opts.include_ai_readiness else {}
+    http_blocked = bool(
+        (isinstance(home["status"], int) and home["status"] in (403, 429, 503))
+        or web["is_waf_challenge"]
+    )
+    is_parked_domain = bool(dns_info.get("is_parked_ns") or web["is_parked_html"])
+
+    if not opts.include_ai_readiness:
+        ai_bot_policy: dict[str, str] = {}
+    elif robots_res is None or robots_res["status"] is None or (robots_res["status"] >= 400 and robots_res["status"] != 404):
+        ai_bot_policy = {bot: "unknown (fetch blocked)" for bot in AI_BOTS}
+    else:
+        robots_body = robots_res["body"] if robots_res["status"] == 200 else ""
+        ai_bot_policy = parse_robots_ai_policy(robots_body)
 
     has_llms_txt = bool(
         llms_res
@@ -1024,13 +1178,33 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         dns_info, tls_info, web["security_headers"], has_llms_txt, web["has_json_ld"], ai_bot_policy
     )
     outreach_triggers, outreach_hook = build_outreach_triggers(
-        home["status"], dns_info, tls_info, web, rdap_info, has_llms_txt, ai_bot_policy
+        home["status"],
+        http_blocked,
+        is_parked_domain,
+        opts.include_ai_readiness,
+        dns_info,
+        tls_info,
+        web,
+        rdap_info,
+        has_llms_txt,
+        ai_bot_policy,
     )
 
+    # Verifiable raw evidence snippets (proves detected hidden SaaS & web technologies for SDR/Clay trust)
+    evidence_items: list[str] = []
+    for tool_name, raw_txt in list(dns_info.get("hidden_saas_evidence", {}).items())[:6]:
+        evidence_items.append(f"DNS[{tool_name}]: {raw_txt}")
+    for tech_name, match_tok in list(web.get("web_tech_evidence", {}).items())[:5]:
+        evidence_items.append(f"WEB[{tech_name}]: {match_tok}")
+
     result: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
         "domain": domain,
+        "root_domain": root_domain,
         "final_url": home["final_url"],
         "http_status": home["status"],
+        "http_blocked": http_blocked,
+        "is_parked_domain": is_parked_domain,
         "ttfb_ms": home["ttfb_ms"],
         "checked_at_utc": checked_at,
         "page_title": web["page_title"],
@@ -1044,6 +1218,7 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         "cdn_hosting": web["cdn_hosting"],
         "cms_ecommerce": web["cms_ecommerce"],
         "hidden_saas": dns_info["hidden_saas"],
+        "hidden_saas_evidence": dns_info.get("hidden_saas_evidence", {}),
         "web_technologies": web["web_technologies"],
         "analytics_ads": web["analytics_ads"],
         "security_score": sec_score,
@@ -1068,6 +1243,7 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         "youtube_url": web["social_links"]["youtube_url"],
         "outreach_triggers": outreach_triggers,
         "outreach_hook": outreach_hook,
+        "evidence_snippets": evidence_items,
         "public_emails": web["public_emails"],
         "error": home["error"],
     }
@@ -1077,6 +1253,7 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         result["web_tech_summary"] = ", ".join(web["web_technologies"])
         result["analytics_ads_summary"] = ", ".join(web["analytics_ads"])
         result["outreach_triggers_summary"] = ", ".join(outreach_triggers)
+        result["evidence_summary"] = " | ".join(evidence_items[:6])
         result["public_emails_summary"] = ", ".join(web["public_emails"])
         result["gptbot_policy"] = ai_bot_policy.get("GPTBot", "unknown")
         result["claudebot_policy"] = ai_bot_policy.get("ClaudeBot", "unknown")
