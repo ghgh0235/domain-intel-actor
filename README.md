@@ -10,8 +10,10 @@ A fast, pay-per-domain **BuiltWith & Wappalyzer alternative** for B2B enrichment
 
 | Capability | Typical Tech Lookup Tools | This Actor (`domain-intel-actor`) |
 | :--- | :--- | :--- |
-| **Web Tech Stack (40+ signatures)** | Yes | Yes (Next.js, Shopify, Webflow, Stripe, PostHog, GA4, Meta Pixel, etc.) |
+| **Web Tech Stack (150+ signatures)** | 110–300 | **Yes (150+)** — Next.js, Shopify, Webflow, Framer, Stripe, PostHog, Clerk, Auth0, GA4, Meta/TikTok/Reddit Pixels, OneTrust, Algolia, etc. |
 | **Hidden Internal SaaS via DNS TXT** | Usually missing | **Yes (85+ tools)** — HubSpot, Salesforce, Slack, Notion, Atlassian, OpenAI, Anthropic, Postmark, Klaviyo, Okta, Vanta, DocuSign |
+| **Actionable Outbound Pitch Triggers** | Never included | **Included (`outreach_triggers`, `outreach_hook`)** — auto-flags `MISSING_DMARC`, `MISSING_LLMS_TXT`, `SHOPIFY_WITHOUT_KLAVIYO`, `SSL_EXPIRING_SOON` |
+| **Fair Billing (Failed / Blocked URLs)** | Varies | **Free on failure** — unreachable or blocked domains are never billed |
 | **Domain Age & Registrar (RDAP)** | Separate WHOIS API | **Included** — registration date, `domain_age_years` (startup vs. enterprise filter), registrar |
 | **Official Social Links** | Separate scraper | **Included** — LinkedIn company page, X/Twitter, GitHub, YouTube auto-extracted |
 | **Email & DNS Infrastructure** | Separate tool needed | **Included** — Google Workspace, Microsoft 365, Proofpoint, Mimecast, Cloudflare, Route 53 |
@@ -132,6 +134,7 @@ A fast, pay-per-domain **BuiltWith & Wappalyzer alternative** for B2B enrichment
 | `gptbot_policy` / `claudebot_policy` | string | `allowed`, `partial`, or `blocked` parsed directly from `robots.txt` |
 | `domain_age_years` / `domain_registrar` | number / string | Official RDAP registration age in years (`domain_created_date`) and registrar |
 | `linkedin_url` / `x_twitter_url` / `github_url` | string | Official company social & developer links extracted from homepage |
+| `outreach_triggers` / `outreach_hook` | array / string | Ready-to-use sales/agency pitch flags (`MISSING_DMARC`, `MISSING_LLMS_TXT`, `SHOPIFY_WITHOUT_KLAVIYO`, etc.) |
 | `has_careers_page` / `has_pricing_page` / `has_docs_page` | boolean | High-intent B2B company maturity signals from homepage links |
 
 ---

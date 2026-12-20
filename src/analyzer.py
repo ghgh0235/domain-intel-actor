@@ -161,49 +161,166 @@ TXT_SAAS_PATTERNS: list[tuple[str, str]] = [
     (r"ahrefs-site-verification", "Ahrefs"),
 ]
 
-# Web tech stack fingerprints from HTML + HTTP headers
+# Web tech stack fingerprints from HTML + HTTP headers (150+ signatures across 11 categories)
 WEB_TECH_PATTERNS: list[tuple[str, str, str]] = [
-    # (category, name, regex on lowercased headers+html)
+    # Frameworks & Build Tools
     ("Framework", "Next.js", r"__next_data__|/_next/static|x-powered-by:\s*next\.js"),
     ("Framework", "Nuxt", r"__nuxt__|/_nuxt/"),
     ("Framework", "Astro", r"astro-island|generator\"?\s+content=\"?astro"),
+    ("Framework", "Remix", r"__remixcontext|__remixmanifest"),
+    ("Framework", "Gatsby", r"___gatsby|generator\"?\s+content=\"?gatsby"),
     ("Framework", "React", r"react-dom|data-reactroot|__reactfiber"),
-    ("Framework", "Vue.js", r"data-v-[a-f0-9]{6,}|vue\.runtime"),
-    ("Framework", "Svelte", r"svelte-|__sveltekit"),
+    ("Framework", "Vue.js", r"data-v-[a-f0-9]{6,}|vue\.runtime|__vue__"),
+    ("Framework", "Svelte / SvelteKit", r"svelte-|__sveltekit"),
+    ("Framework", "Angular", r"ng-version=|ng-app=|angular\.min\.js"),
+    ("Framework", "HTMX", r"hx-get=|hx-post=|htmx\.org"),
+    ("Framework", "Alpine.js", r"x-data=|alpinejs"),
+    ("Framework", "Tailwind CSS", r"tailwindcss|--tw-ring-|--tw-translate-"),
+    ("Framework", "Bootstrap", r"bootstrap\.min\.css|bootstrap\.bundle"),
+    ("Framework", "Material UI (MUI)", r"muibutton|mui-style|@mui/"),
+    ("Framework", "jQuery", r"jquery(?:\.min)?\.js"),
+    ("Framework", "Three.js", r"three\.min\.js|three\.module\.js"),
+    ("Framework", "GSAP", r"gsap\.min\.js|scrolltrigger"),
+    ("Framework", "Vite", r"/@vite/client|vite-plugin"),
+    # CMS, Site Builders & Docs Platforms
     ("CMS", "WordPress", r"/wp-content/|/wp-includes/|generator\"?\s+content=\"?wordpress"),
     ("CMS", "Webflow", r"webflow\.com|data-wf-site|data-wf-page"),
     ("CMS", "Framer", r"framerusercontent\.com|generator\"?\s+content=\"?framer"),
     ("CMS", "Ghost", r"generator\"?\s+content=\"?ghost|ghost-portal"),
     ("CMS", "Wix", r"static\.wixstatic\.com|x-wix-request-id"),
     ("CMS", "Squarespace", r"static1\.squarespace\.com|squarespace\.com"),
+    ("CMS", "Drupal", r"drupal\.settings|/sites/default/files/|x-generator:\s*drupal"),
+    ("CMS", "Joomla", r"generator\"?\s+content=\"?joomla|/media/jui/"),
+    ("CMS", "Contentful", r"ctfassets\.net|images\.ctfassets\.net"),
+    ("CMS", "Sanity", r"cdn\.sanity\.io"),
+    ("CMS", "Storyblok", r"a\.storyblok\.com"),
+    ("CMS", "Prismic", r"images\.prismic\.io|prismic\.io"),
+    ("CMS", "Strapi", r"x-powered-by:\s*strapi"),
+    ("CMS", "HubSpot CMS", r"hs-sites\.com|hubspotusercontent|cdn2\.hubspot\.net"),
+    ("CMS", "Bubble", r"bubble\.io|bubbleapps\.io"),
+    ("CMS", "Carrd", r"carrd\.co"),
+    ("CMS", "Hugo", r"generator\"?\s+content=\"?hugo"),
+    ("CMS", "Jekyll", r"generator\"?\s+content=\"?jekyll"),
+    ("CMS", "Docusaurus", r"generator\"?\s+content=\"?docusaurus"),
+    ("CMS", "Mintlify", r"mintlify\.app|mintcdn\.com"),
+    ("CMS", "GitBook", r"gitbook\.io|gitbook-x"),
+    ("CMS", "ReadMe", r"readme\.io|readme\.com/static"),
     ("CMS", "Imweb", r"imweb\.me|cdn\.imweb\.me"),
+    ("CMS", "Sixshop", r"sixshop\.com|cdn\.sixshop"),
+    # E-commerce & Storefront Apps
     ("E-commerce", "Shopify", r"cdn\.shopify\.com|x-shopid|shopify\.theme"),
+    ("E-commerce", "Shopify Plus", r"shopify\.checkout|shopifyplus"),
     ("E-commerce", "WooCommerce", r"/wp-content/plugins/woocommerce|wc-blocks-|woocommerce-js"),
     ("E-commerce", "Cafe24", r"cafe24\.com|ec-img\.cafe24|cafe24img\.com"),
     ("E-commerce", "BigCommerce", r"bigcommerce\.com|cdn11\.bigcommerce"),
-    ("E-commerce", "Magento", r"mage/cookies|x-magento"),
+    ("E-commerce", "Magento", r"mage/cookies|x-magento|static/version\d+/frontend"),
+    ("E-commerce", "PrestaShop", r"prestashop|modules/ps_"),
+    ("E-commerce", "Gumroad", r"gumroad\.com/js/gumroad"),
+    ("E-commerce", "Recharge", r"rechargeapps\.com|rechargecdn"),
+    ("E-commerce", "Yotpo", r"staticw2\.yotpo\.com"),
+    ("E-commerce", "Judge.me", r"cdn\.judge\.me"),
+    ("E-commerce", "Loox", r"loox\.io/widget"),
+    ("E-commerce", "Gorgias", r"config\.gorgias\.chat"),
+    ("E-commerce", "Attentive", r"cdn\.attn\.tv"),
+    ("E-commerce", "Smile.io", r"js\.smile\.io"),
+    ("E-commerce", "Privy", r"widget\.privy\.com"),
+    ("E-commerce", "OptinMonster", r"a\.omappapi\.com"),
+    ("E-commerce", "Memberstack", r"api\.memberstack\.io|static\.memberstack\.com"),
+    # Payments, Billing & Auth
     ("Payments", "Stripe", r"js\.stripe\.com|stripe-js"),
     ("Payments", "Paddle", r"cdn\.paddle\.com"),
-    ("Payments", "Lemon Squeezy", r"lemonsqueezy\.com"),
+    ("Payments", "Lemon Squeezy", r"lemonsqueezy\.com|assets\.lemonsqueezy"),
+    ("Payments", "PayPal", r"paypal\.com/sdk/js|paypalobjects\.com"),
+    ("Payments", "Braintree", r"js\.braintreegateway\.com"),
+    ("Payments", "Adyen", r"checkoutshopper-live\.adyen\.com"),
+    ("Payments", "Klarna", r"x\.klarnacdn\.net"),
+    ("Payments", "Afterpay", r"js\.afterpay\.com"),
+    ("Payments", "Affirm", r"cdn1\.affirm\.com"),
+    ("Payments", "Chargebee", r"js\.chargebee\.com"),
+    ("Payments", "Recurly", r"js\.recurly\.com"),
     ("Payments", "Toss Payments", r"js\.tosspayments\.com"),
+    ("Payments", "PortOne (Iamport)", r"cdn\.iamport\.kr|cdn\.portone\.io"),
+    ("Auth/Backend", "Auth0", r"cdn\.auth0\.com|auth0\.com"),
+    ("Auth/Backend", "Clerk", r"clerk\.accounts\.dev|clerk\.browser\.js"),
+    ("Auth/Backend", "Supabase", r"\.supabase\.co"),
+    ("Auth/Backend", "Firebase", r"gstatic\.com/firebasejs|firebaseapp\.com"),
+    ("Auth/Backend", "Okta", r"oktacdn\.com"),
+    # Analytics, Product & Experimentation
     ("Analytics", "Google Analytics 4", r"googletagmanager\.com/gtag/js|g-[a-z0-9]{8,}"),
     ("Analytics", "Google Tag Manager", r"googletagmanager\.com/gtm\.js|gtm-[a-z0-9]{5,}"),
     ("Analytics", "PostHog", r"posthog\.com|us\.i\.posthog|eu\.i\.posthog"),
     ("Analytics", "Mixpanel", r"cdn\.mxpnl\.com|mixpanel"),
+    ("Analytics", "Amplitude", r"cdn\.amplitude\.com|api2\.amplitude\.com"),
     ("Analytics", "Segment", r"cdn\.segment\.com/analytics"),
+    ("Analytics", "Heap", r"cdn\.heapanalytics\.com"),
     ("Analytics", "Plausible", r"plausible\.io/js/"),
+    ("Analytics", "Fathom Analytics", r"cdn\.usefathom\.com"),
+    ("Analytics", "Matomo", r"matomo\.js|piwik\.js"),
+    ("Analytics", "Umami", r"umami\.is/script|data-website-id="),
+    ("Analytics", "Adobe Analytics", r"assets\.adobedtm\.com|omtrdc\.net"),
     ("Analytics", "Hotjar", r"static\.hotjar\.com"),
     ("Analytics", "Microsoft Clarity", r"clarity\.ms/tag/"),
+    ("Analytics", "FullStory", r"edge\.fullstory\.com|fullstory\.com/s/fs\.js"),
+    ("Analytics", "LogRocket", r"cdn\.logrocket\.io|cdn\.lr-ingest\.io"),
+    ("Analytics", "Smartlook", r"web-sdk\.smartlook\.com"),
+    ("Analytics", "Vercel Analytics", r"/_vercel/insights/script\.js|va\.vercel-scripts\.com"),
+    ("Analytics", "Optimizely", r"cdn\.optimizely\.com"),
+    ("Analytics", "VWO", r"dev\.visualwebsiteoptimizer\.com"),
+    ("Analytics", "LaunchDarkly", r"app\.launchdarkly\.com|clientstream\.launchdarkly"),
+    ("Analytics", "Statsig", r"statsigapi\.net"),
+    # Advertising & Attribution Pixels
     ("Ads", "Meta Pixel", r"connect\.facebook\.net/.*/fbevents\.js|fbq\("),
+    ("Ads", "Google Ads", r"googleadservices\.com/pagead/conversion|aw-\d{7,}"),
     ("Ads", "LinkedIn Insight", r"snap\.licdn\.com/li\.lms-analytics"),
     ("Ads", "TikTok Pixel", r"analytics\.tiktok\.com"),
+    ("Ads", "X (Twitter) Pixel", r"static\.ads-twitter\.com/uwt\.js"),
+    ("Ads", "Pinterest Tag", r"s\.pinimg\.com/ct/core\.js"),
+    ("Ads", "Reddit Pixel", r"redditstatic\.com/ads/pixel\.js"),
+    ("Ads", "Snapchat Pixel", r"sc-static\.net/scevent\.min\.js"),
+    ("Ads", "Microsoft Bing UET", r"bat\.bing\.com/bat\.js"),
+    ("Ads", "Taboola", r"cdn\.taboola\.com"),
+    ("Ads", "Outbrain", r"outbrain\.com/outbrain\.js"),
+    ("Ads", "Google AdSense", r"pagead2\.googlesyndication\.com/pagead/js/adsbygoogle"),
+    # Support, Chat, CRM & Forms
     ("Support/CRM", "Intercom", r"widget\.intercom\.io|intercomsettings"),
-    ("Support/CRM", "HubSpot", r"js\.hs-scripts\.com|hs-analytics"),
+    ("Support/CRM", "HubSpot", r"js\.hs-scripts\.com|hs-analytics|js\.hsforms\.net"),
+    ("Support/CRM", "Marketo", r"munchkin\.marketo\.net"),
+    ("Support/CRM", "Salesforce Pardot", r"pi\.pardot\.com"),
+    ("Support/CRM", "Klaviyo", r"static\.klaviyo\.com/onsite/js"),
+    ("Support/CRM", "Braze", r"js\.appboycdn\.com|sdk\.iad-.*\.braze\.com"),
+    ("Support/CRM", "Customer.io", r"assets\.customer\.io"),
+    ("Support/CRM", "Mailchimp", r"chimpstatic\.com|list-manage\.com"),
+    ("Support/CRM", "OneSignal", r"cdn\.onesignal\.com"),
     ("Support/CRM", "Zendesk", r"static\.zdassets\.com"),
+    ("Support/CRM", "Freshchat / Freshdesk", r"wchat\.freshchat\.com|widget\.freshworks\.com"),
     ("Support/CRM", "Crisp", r"client\.crisp\.chat"),
+    ("Support/CRM", "Drift", r"js\.driftt\.com"),
+    ("Support/CRM", "LiveChat", r"cdn\.livechatinc\.com"),
+    ("Support/CRM", "Tawk.to", r"embed\.tawk\.to"),
     ("Support/CRM", "Channel.io", r"cdn\.channel\.io"),
+    ("Support/CRM", "Qualified", r"js\.qualified\.com"),
+    ("Support/CRM", "Chili Piper", r"js\.chilipiper\.com"),
+    ("Support/CRM", "Calendly", r"assets\.calendly\.com"),
+    ("Support/CRM", "Typeform", r"embed\.typeform\.com"),
+    ("Support/CRM", "Tally Forms", r"tally\.so/widgets/embed"),
+    # Security, Consent, Search & Media
+    ("Security/Compliance", "Cloudflare Turnstile", r"challenges\.cloudflare\.com/turnstile"),
+    ("Security/Compliance", "Google reCAPTCHA", r"google\.com/recaptcha/api\.js|grecaptcha"),
+    ("Security/Compliance", "hCaptcha", r"js\.hcaptcha\.com"),
+    ("Security/Compliance", "OneTrust", r"cdn\.cookielaw\.org|onetrust\.com"),
+    ("Security/Compliance", "Cookiebot", r"consent\.cookiebot\.com"),
+    ("Security/Compliance", "CookieYes", r"cdn-cookieyes\.com"),
+    ("Security/Compliance", "Osano", r"cmp\.osano\.com"),
     ("Observability", "Sentry", r"browser\.sentry-cdn\.com|sentry\.io"),
-    ("Observability", "Datadog RUM", r"datadoghq-browser-agent"),
+    ("Observability", "Datadog RUM", r"datadoghq-browser-agent|datadoghq\.com/datadog-rum"),
+    ("Observability", "New Relic", r"js-agent\.newrelic\.com"),
+    ("Observability", "Bugsnag", r"d2wy8f7a9ursnm\.cloudfront\.net|bugsnag"),
+    ("Search/Media", "Algolia", r"algoliasearch|algolia\.net|docsearch"),
+    ("Search/Media", "Wistia", r"fast\.wistia\.com"),
+    ("Search/Media", "Vimeo", r"player\.vimeo\.com"),
+    ("Search/Media", "Mux Video", r"stream\.mux\.com"),
+    ("Search/Media", "Loom", r"loom\.com/embed"),
+    ("Search/Media", "Trustpilot", r"widget\.trustpilot\.com"),
 ]
 
 CDN_HEADER_PATTERNS: list[tuple[str, str]] = [
@@ -758,6 +875,76 @@ def compute_scores(
     return min(100, sec), min(100, ai)
 
 
+def build_outreach_triggers(
+    http_status: int | None,
+    dns_info: dict[str, Any],
+    tls_info: dict[str, Any],
+    web: dict[str, Any],
+    rdap_info: dict[str, Any],
+    has_llms_txt: bool,
+    ai_bot_policy: dict[str, str],
+) -> tuple[list[str], str]:
+    """Generate actionable B2B outbound / agency pitch triggers and a 1-line outreach hook."""
+    http_ok = http_status is not None and 200 <= http_status < 400
+    has_dns = (
+        dns_info.get("email_provider") not in (None, "", "No MX Record", "Skipped", "Unknown / Custom")
+        or dns_info.get("dns_provider") not in (None, "", "Skipped", "Unknown / Custom")
+        or bool(dns_info.get("hidden_saas"))
+    )
+    if not http_ok and not has_dns:
+        return [], "Domain unreachable or blocked; no verified gaps."
+
+    triggers: list[str] = []
+    notes: list[str] = []
+
+    if has_dns or http_ok:
+        dmarc = dns_info.get("dmarc_policy")
+        if dmarc == "missing":
+            triggers.append("MISSING_DMARC")
+            notes.append("no DMARC email protection")
+        elif dmarc == "none":
+            triggers.append("WEAK_DMARC_NONE")
+            notes.append("DMARC set to monitor-only (p=none)")
+
+        if dns_info.get("spf_status") == "missing":
+            triggers.append("MISSING_SPF")
+            notes.append("missing SPF record")
+
+    if tls_info.get("tls_expiring_soon"):
+        triggers.append("SSL_EXPIRING_SOON")
+        notes.append(f"SSL expires in {tls_info.get('tls_days_left')}d")
+
+    if http_ok:
+        if not has_llms_txt:
+            triggers.append("MISSING_LLMS_TXT")
+            notes.append("missing /llms.txt for AI search")
+
+        if not web.get("has_json_ld"):
+            triggers.append("MISSING_JSON_LD")
+            notes.append("no JSON-LD structured schema")
+
+        if any(v == "blocked" for v in ai_bot_policy.values()):
+            triggers.append("AI_BOTS_BLOCKED")
+            notes.append("blocking AI search crawlers in robots.txt")
+
+        if "Shopify" in web.get("web_technologies", []) and "Klaviyo" not in dns_info.get("hidden_saas", []) and "Klaviyo" not in web.get("web_technologies", []):
+            triggers.append("SHOPIFY_WITHOUT_KLAVIYO")
+            notes.append("Shopify store without Klaviyo detected")
+
+    if len(dns_info.get("hidden_saas", [])) >= 6:
+        triggers.append("HIGH_SAAS_MATURITY")
+
+    age = rdap_info.get("domain_age_years")
+    if isinstance(age, (int, float)) and age <= 3.0:
+        triggers.append("YOUNG_STARTUP_DOMAIN")
+
+    if notes:
+        hook = f"Actionable gaps detected: {', '.join(notes[:3])}."
+    else:
+        hook = "Strong technical hygiene (DMARC, TLS, and AI-readiness signals present)."
+    return triggers, hook
+
+
 def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> dict[str, Any]:
     """Run full lightweight B2B intelligence audit on a single domain."""
     opts = options or AnalysisOptions()
@@ -836,6 +1023,9 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
     sec_score, ai_score = compute_scores(
         dns_info, tls_info, web["security_headers"], has_llms_txt, web["has_json_ld"], ai_bot_policy
     )
+    outreach_triggers, outreach_hook = build_outreach_triggers(
+        home["status"], dns_info, tls_info, web, rdap_info, has_llms_txt, ai_bot_policy
+    )
 
     result: dict[str, Any] = {
         "domain": domain,
@@ -876,6 +1066,8 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         "x_twitter_url": web["social_links"]["x_twitter_url"],
         "github_url": web["social_links"]["github_url"],
         "youtube_url": web["social_links"]["youtube_url"],
+        "outreach_triggers": outreach_triggers,
+        "outreach_hook": outreach_hook,
         "public_emails": web["public_emails"],
         "error": home["error"],
     }
@@ -884,6 +1076,7 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         result["hidden_saas_summary"] = ", ".join(dns_info["hidden_saas"])
         result["web_tech_summary"] = ", ".join(web["web_technologies"])
         result["analytics_ads_summary"] = ", ".join(web["analytics_ads"])
+        result["outreach_triggers_summary"] = ", ".join(outreach_triggers)
         result["public_emails_summary"] = ", ".join(web["public_emails"])
         result["gptbot_policy"] = ai_bot_policy.get("GPTBot", "unknown")
         result["claudebot_policy"] = ai_bot_policy.get("ClaudeBot", "unknown")

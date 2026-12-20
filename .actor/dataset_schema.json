@@ -19,6 +19,7 @@
           "dmarc_policy",
           "has_llms_txt",
           "ai_readiness_score",
+          "outreach_hook",
           "linkedin_url",
           "page_title"
         ]
@@ -39,6 +40,7 @@
           "dmarc_policy": { "label": "DMARC", "format": "text" },
           "has_llms_txt": { "label": "llms.txt", "format": "boolean" },
           "ai_readiness_score": { "label": "AI Score", "format": "number" },
+          "outreach_hook": { "label": "Outreach Hook", "format": "text" },
           "linkedin_url": { "label": "LinkedIn", "format": "link" },
           "page_title": { "label": "Title", "format": "text" }
         }

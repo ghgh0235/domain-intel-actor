@@ -78,14 +78,22 @@ async def run_apify_actor() -> None:
                 await Actor.push_data(item)
                 processed += 1
 
-                # Granular per-domain Pay-Per-Event billing (gracefully handles unconfigured PPE in tests)
-                try:
-                    charge_res = await Actor.charge(event_name=PPE_EVENT_NAME, count=1)
-                    if getattr(charge_res, "event_charge_limit_reached", False):
-                        Actor.log.info("User maxTotalChargeUsd budget reached; stopping cleanly.")
-                        stop_due_to_budget.set()
-                except Exception as exc:
-                    Actor.log.debug(f"PPE charge skipped/not active: {exc}")
+                # Fair billing: charge ONLY when domain enrichment actually succeeded (2xx/3xx HTTP or DNS signal captured)
+                http_st = item.get("http_status")
+                has_useful_data = (
+                    (isinstance(http_st, int) and 200 <= http_st < 400)
+                    or item.get("email_provider") not in (None, "", "No MX Record", "Skipped", "Unknown / Custom")
+                    or bool(item.get("hidden_saas"))
+                ) and not str(item.get("error") or "").startswith("Blocked unsafe target")
+
+                if has_useful_data:
+                    try:
+                        charge_res = await Actor.charge(event_name=PPE_EVENT_NAME, count=1)
+                        if getattr(charge_res, "event_charge_limit_reached", False):
+                            Actor.log.info("User maxTotalChargeUsd budget reached; stopping cleanly.")
+                            stop_due_to_budget.set()
+                    except Exception as exc:
+                        Actor.log.debug(f"PPE charge skipped/not active: {exc}")
 
         await asyncio.gather(*(process_one(d) for d in unique_domains))
         Actor.log.info(f"Finished analyzing {processed}/{len(unique_domains)} domains.")
