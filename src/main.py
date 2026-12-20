@@ -44,6 +44,7 @@ async def run_apify_actor() -> None:
             include_dns=bool(actor_input.get("includeDns", True)),
             include_ai_readiness=bool(actor_input.get("includeAiReadiness", True)),
             include_tls=bool(actor_input.get("includeTls", True)),
+            include_rdap=bool(actor_input.get("includeRdap", True)),
             flatten_output=bool(actor_input.get("flattenOutput", True)),
             timeout_seconds=float(actor_input.get("timeoutSeconds", 8)),
         )
@@ -98,6 +99,7 @@ def run_local_cli(argv: list[str] | None = None) -> None:
     parser.add_argument("--no-dns", action="store_true", help="Skip DNS-over-HTTPS queries")
     parser.add_argument("--no-ai", action="store_true", help="Skip llms.txt & robots.txt AI audit")
     parser.add_argument("--no-tls", action="store_true", help="Skip TLS certificate check")
+    parser.add_argument("--no-rdap", action="store_true", help="Skip RDAP domain age & registrar check")
     parser.add_argument("--concurrency", type=int, default=8, help="Concurrent domains (1-25)")
     parser.add_argument("--timeout", type=float, default=8.0, help="Per-request timeout seconds")
     parser.add_argument("--output", type=str, default=None, help="Optional JSON file path to save output")
@@ -108,6 +110,7 @@ def run_local_cli(argv: list[str] | None = None) -> None:
         include_dns=not args.no_dns,
         include_ai_readiness=not args.no_ai,
         include_tls=not args.no_tls,
+        include_rdap=not args.no_rdap,
         flatten_output=True,
         timeout_seconds=args.timeout,
     )

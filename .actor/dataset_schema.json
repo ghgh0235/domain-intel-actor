@@ -8,6 +8,7 @@
         "fields": [
           "domain",
           "http_status",
+          "domain_age_years",
           "email_provider",
           "dns_provider",
           "cdn_hosting",
@@ -16,9 +17,9 @@
           "web_tech_summary",
           "security_score",
           "dmarc_policy",
-          "tls_days_left",
           "has_llms_txt",
           "ai_readiness_score",
+          "linkedin_url",
           "page_title"
         ]
       },
@@ -27,6 +28,7 @@
         "properties": {
           "domain": { "label": "Domain", "format": "text" },
           "http_status": { "label": "HTTP", "format": "number" },
+          "domain_age_years": { "label": "Age (Yrs)", "format": "number" },
           "email_provider": { "label": "Email Provider", "format": "text" },
           "dns_provider": { "label": "DNS Host", "format": "text" },
           "cdn_hosting": { "label": "CDN / Hosting", "format": "text" },
@@ -35,9 +37,9 @@
           "web_tech_summary": { "label": "Web Tech Stack", "format": "text" },
           "security_score": { "label": "Sec Score", "format": "number" },
           "dmarc_policy": { "label": "DMARC", "format": "text" },
-          "tls_days_left": { "label": "SSL Days", "format": "number" },
           "has_llms_txt": { "label": "llms.txt", "format": "boolean" },
           "ai_readiness_score": { "label": "AI Score", "format": "number" },
+          "linkedin_url": { "label": "LinkedIn", "format": "link" },
           "page_title": { "label": "Title", "format": "text" }
         }
       }

@@ -11,7 +11,9 @@ A fast, pay-per-domain **BuiltWith & Wappalyzer alternative** for B2B enrichment
 | Capability | Typical Tech Lookup Tools | This Actor (`domain-intel-actor`) |
 | :--- | :--- | :--- |
 | **Web Tech Stack (40+ signatures)** | Yes | Yes (Next.js, Shopify, Webflow, Stripe, PostHog, GA4, Meta Pixel, etc.) |
-| **Hidden Internal SaaS via DNS TXT** | Usually missing | **Yes (30+ tools)** — HubSpot, Salesforce, Slack, Notion, Atlassian, OpenAI, Anthropic, Postmark, Klaviyo, DocuSign |
+| **Hidden Internal SaaS via DNS TXT** | Usually missing | **Yes (85+ tools)** — HubSpot, Salesforce, Slack, Notion, Atlassian, OpenAI, Anthropic, Postmark, Klaviyo, Okta, Vanta, DocuSign |
+| **Domain Age & Registrar (RDAP)** | Separate WHOIS API | **Included** — registration date, `domain_age_years` (startup vs. enterprise filter), registrar |
+| **Official Social Links** | Separate scraper | **Included** — LinkedIn company page, X/Twitter, GitHub, YouTube auto-extracted |
 | **Email & DNS Infrastructure** | Separate tool needed | **Included** — Google Workspace, Microsoft 365, Proofpoint, Mimecast, Cloudflare, Route 53 |
 | **Security & Deliverability Score** | Separate tool needed | **Included (0–100)** — SPF strictness, DMARC policy (`reject`/`quarantine`/`none`/`missing`), TLS version, SSL expiry days, 5 HTTP headers |
 | **AI-Readiness / GEO Audit** | Not supported | **Included (0–100)** — `/llms.txt` check, JSON-LD check, `GPTBot` / `ClaudeBot` / `PerplexityBot` / `Google-Extended` rules |
@@ -128,6 +130,8 @@ A fast, pay-per-domain **BuiltWith & Wappalyzer alternative** for B2B enrichment
 | `tls_protocol` / `tls_days_left` | string / int | Active TLS version and days remaining before SSL certificate expiry |
 | `has_llms_txt` / `ai_readiness_score` | bool / int | Whether `/llms.txt` is published and composite 0–100 AI search readiness score |
 | `gptbot_policy` / `claudebot_policy` | string | `allowed`, `partial`, or `blocked` parsed directly from `robots.txt` |
+| `domain_age_years` / `domain_registrar` | number / string | Official RDAP registration age in years (`domain_created_date`) and registrar |
+| `linkedin_url` / `x_twitter_url` / `github_url` | string | Official company social & developer links extracted from homepage |
 | `has_careers_page` / `has_pricing_page` / `has_docs_page` | boolean | High-intent B2B company maturity signals from homepage links |
 
 ---

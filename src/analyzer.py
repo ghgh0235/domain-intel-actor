@@ -60,39 +60,105 @@ DNS_NS_PATTERNS: list[tuple[str, str]] = [
     (r"dnspod\.net", "Tencent DNSPod"),
 ]
 
-# Hidden SaaS detected via DNS TXT verification / SPF records
+# Hidden SaaS detected via DNS TXT verification / SPF records (85+ B2B tools)
 TXT_SAAS_PATTERNS: list[tuple[str, str]] = [
-    (r"google-site-verification=", "Google Search Console / Workspace"),
+    # Email & Productivity Suites
+    (r"google-site-verification=|include:_spf\.google\.com", "Google Workspace / Search Console"),
     (r"MS=ms\d+|include:spf\.protection\.outlook\.com", "Microsoft 365"),
-    (r"stripe-verification=", "Stripe"),
-    (r"hubspot-developer-verification=|include:\d+\.spf\d*\.hubspotemail\.net", "HubSpot"),
+    (r"zoho-verification=|include:zoho\.com", "Zoho"),
+    (r"protonmail-verification=", "Proton Mail"),
+    (r"fastmail|messagingengine\.com", "Fastmail"),
+    # CRM, Marketing & Sales Engagement
+    (r"hubspot-developer-verification=|include:\d+\.spf\d*\.hubspotemail\.net|hubspot", "HubSpot"),
     (r"salesforce|include:_spf\.salesforce\.com", "Salesforce"),
+    (r"pardot\d*=|include:aspmx\.pardot\.com", "Salesforce Pardot"),
+    (r"marketo|mktomail\.com", "Marketo"),
+    (r"klaviyo", "Klaviyo"),
+    (r"servers\.mcsv\.net|mandrillapp\.com", "Mailchimp / Mandrill"),
+    (r"braze|appboy", "Braze"),
+    (r"customer\.io|customeriomail", "Customer.io"),
+    (r"brevo|sendinblue", "Brevo"),
+    (r"activehosted\.com|activecampaign", "ActiveCampaign"),
+    (r"convertkit|kit\.com", "Kit (ConvertKit)"),
+    (r"iterable", "Iterable"),
+    (r"outreach\.io|outreach-domain", "Outreach"),
+    (r"salesloft", "Salesloft"),
+    (r"apollo-domain-verification|apollo\.io", "Apollo.io"),
+    (r"gong-verification|gong\.io", "Gong"),
+    (r"drift-verification", "Drift"),
+    # Transactional Email & Deliverability
+    (r"sendgrid\.net", "SendGrid"),
+    (r"mailgun\.org", "Mailgun"),
+    (r"spf\.mtasv\.net|pm_bounces", "Postmark"),
+    (r"amazonses\.com", "Amazon SES"),
+    (r"resend\.com", "Resend"),
+    (r"sparkpostmail\.com", "SparkPost"),
+    (r"mailjet\.com", "Mailjet"),
+    (r"pphosted\.com", "Proofpoint"),
+    (r"mimecast\.com", "Mimecast"),
+    (r"knowbe4", "KnowBe4"),
+    # Customer Support
+    (r"zendesk|include:mail\.zendesk\.com", "Zendesk"),
+    (r"intercom|include:mail\.intercom\.io", "Intercom"),
+    (r"freshdesk|freshworks", "Freshworks"),
+    (r"frontapp\.com", "Front"),
+    (r"helpscout\.net", "Help Scout"),
+    # Collaboration, Design & HR
     (r"atlassian-domain-verification=", "Atlassian (Jira/Confluence)"),
     (r"slack-domain-verification=", "Slack"),
     (r"notion-domain-verification=", "Notion"),
     (r"miro-verification=", "Miro"),
     (r"figma-domain-verification=", "Figma"),
-    (r"openai-domain-verification=", "OpenAI"),
-    (r"anthropic-domain-verification=", "Anthropic"),
+    (r"linear-domain-verification=", "Linear"),
     (r"zoom_verify|ZOOM_verify", "Zoom"),
     (r"docusign=", "DocuSign"),
-    (r"zendesk|include:mail\.zendesk\.com", "Zendesk"),
-    (r"intercom|include:mail\.intercom\.io", "Intercom"),
-    (r"sendgrid\.net", "SendGrid"),
-    (r"mailgun\.org", "Mailgun"),
-    (r"spf\.mtasv\.net|pm_bounces", "Postmark"),
-    (r"amazonses\.com", "Amazon SES"),
-    (r"servers\.mcsv\.net|mandrillapp\.com", "Mailchimp / Mandrill"),
-    (r"klaviyo", "Klaviyo"),
-    (r"apple-domain-verification=", "Apple Business"),
-    (r"facebook-domain-verification=", "Meta Business"),
+    (r"dropbox-domain-verification=", "Dropbox"),
+    (r"box-domain-verification=", "Box"),
+    (r"canva-site-verification=", "Canva"),
+    (r"asana-domain-verification=", "Asana"),
+    (r"monday-domain-verification=", "Monday.com"),
+    (r"airtable-verification=", "Airtable"),
+    (r"loom-verification=", "Loom"),
+    (r"clickup-verification=", "ClickUp"),
+    (r"calendly", "Calendly"),
+    (r"workday", "Workday"),
+    (r"rippling", "Rippling"),
+    (r"deel-domain-verification=", "Deel"),
+    (r"bamboohr", "BambooHR"),
+    (r"greenhouse-domain-verification|mg-spf\.greenhouse\.io", "Greenhouse"),
+    (r"ashby-domain-verification", "Ashby"),
+    # AI, Dev, Cloud, Data & Security
+    (r"openai-domain-verification=", "OpenAI"),
+    (r"anthropic-domain-verification=", "Anthropic"),
+    (r"github-domain-verification|github-challenge", "GitHub"),
+    (r"gitlab-pages-verification|gitlab-domain-verification", "GitLab"),
     (r"docker-verification=", "Docker"),
-    (r"linear-domain-verification=", "Linear"),
     (r"vercel-domain-verification=", "Vercel"),
     (r"netlify", "Netlify"),
-    (r"canva-site-verification=", "Canva"),
-    (r"brevo|sendinblue", "Brevo"),
-    (r"resend\.com", "Resend"),
+    (r"datadog-domain-verification=", "Datadog"),
+    (r"sentry-domain-verification=", "Sentry"),
+    (r"snowflake", "Snowflake"),
+    (r"databricks", "Databricks"),
+    (r"twilio-domain-verification=", "Twilio"),
+    (r"cloudflare-verify=", "Cloudflare"),
+    (r"okta-verification|okta\.com", "Okta"),
+    (r"1password-site-verification=", "1Password"),
+    (r"vanta-domain-verification=", "Vanta"),
+    (r"drata", "Drata"),
+    (r"cisco-ci-domain-verification=|webex", "Cisco / Webex"),
+    # Payments & Commerce
+    (r"stripe-verification=", "Stripe"),
+    (r"adyen-domain-verification=", "Adyen"),
+    (r"paypal-domain-verification=", "PayPal"),
+    (r"shopify-verification=", "Shopify"),
+    # Ad & Platform Ownership
+    (r"apple-domain-verification=", "Apple Business"),
+    (r"facebook-domain-verification=", "Meta Business"),
+    (r"tiktok-developers-site-verification=", "TikTok Business"),
+    (r"pinterest-site-verification=", "Pinterest Business"),
+    (r"naver-site-verification=", "NAVER"),
+    (r"yandex-verification=", "Yandex"),
+    (r"ahrefs-site-verification", "Ahrefs"),
 ]
 
 # Web tech stack fingerprints from HTML + HTTP headers
@@ -154,6 +220,7 @@ CDN_HEADER_PATTERNS: list[tuple[str, str]] = [
 ]
 
 AI_BOTS = ("GPTBot", "ClaudeBot", "anthropic-ai", "PerplexityBot", "Google-Extended")
+RDAP_ENDPOINT = "https://rdap.org/domain/"
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 META_DESC_RE = re.compile(
     r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']|'
@@ -161,6 +228,12 @@ META_DESC_RE = re.compile(
     re.I,
 )
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+SOCIAL_LINK_PATTERNS: dict[str, re.Pattern[str]] = {
+    "linkedin_url": re.compile(r"https?://(?:www\.)?linkedin\.com/(?:company|school)/[a-zA-Z0-9\-_%]+/?", re.I),
+    "x_twitter_url": re.compile(r"https?://(?:www\.)?(?:x\.com|twitter\.com)/(?!intent/|share\b|home\b|search\b)[a-zA-Z0-9_]{2,30}/?", re.I),
+    "github_url": re.compile(r"https?://(?:www\.)?github\.com/(?!features|pricing|about|enterprise|login|join)[a-zA-Z0-9\-_]{2,40}/?", re.I),
+    "youtube_url": re.compile(r"https?://(?:www\.)?youtube\.com/(?:@|channel/|c/|user/)[a-zA-Z0-9\-_]+/?", re.I),
+}
 
 
 @dataclass(frozen=True)
@@ -168,6 +241,7 @@ class AnalysisOptions:
     include_dns: bool = True
     include_ai_readiness: bool = True
     include_tls: bool = True
+    include_rdap: bool = True
     flatten_output: bool = True
     timeout_seconds: float = 8.0
     base_url_override: str | None = None  # For deterministic local testing
@@ -425,6 +499,72 @@ def inspect_dns_records(
     }
 
 
+def inspect_rdap(domain: str, timeout: float = 6.0) -> dict[str, Any]:
+    """Query public RDAP protocol (rdap.org) for domain registration age and registrar."""
+    req = urllib.request.Request(
+        f"{RDAP_ENDPOINT}{urllib.parse.quote(domain)}",
+        headers={"Accept": "application/rdap+json, application/json", "User-Agent": USER_AGENT},
+        method="GET",
+    )
+    try:
+        with _open_url(req, timeout=timeout, allow_loopback=False) as resp:
+            data = json.loads(resp.read(200_000).decode("utf-8", errors="replace"))
+    except Exception:
+        return {
+            "domain_created_date": None,
+            "domain_expires_date": None,
+            "domain_age_years": None,
+            "domain_registrar": None,
+        }
+
+    created_iso = None
+    expires_iso = None
+    for ev in data.get("events") or []:
+        if not isinstance(ev, dict):
+            continue
+        action = str(ev.get("eventAction") or "").lower()
+        ev_date = str(ev.get("eventDate") or "")
+        if action == "registration" and ev_date and not created_iso:
+            created_iso = ev_date
+        elif action == "expiration" and ev_date and not expires_iso:
+            expires_iso = ev_date
+
+    age_years = None
+    created_date_short = created_iso[:10] if created_iso and len(created_iso) >= 10 else None
+    expires_date_short = expires_iso[:10] if expires_iso and len(expires_iso) >= 10 else None
+    if created_iso:
+        try:
+            parsed = dt.datetime.fromisoformat(created_iso.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=dt.timezone.utc)
+            delta_days = max(0.0, (dt.datetime.now(dt.timezone.utc) - parsed).total_seconds() / 86400.0)
+            age_years = round(delta_days / 365.25, 1)
+        except Exception:
+            pass
+
+    registrar = None
+    for ent in data.get("entities") or []:
+        if not isinstance(ent, dict):
+            continue
+        roles = [str(r).lower() for r in (ent.get("roles") or [])]
+        if "registrar" in roles:
+            vcard = ent.get("vcardArray")
+            if isinstance(vcard, list) and len(vcard) >= 2 and isinstance(vcard[1], list):
+                for item in vcard[1]:
+                    if isinstance(item, list) and len(item) >= 4 and item[0] == "fn":
+                        registrar = str(item[3]).strip()[:100]
+                        break
+            if registrar:
+                break
+
+    return {
+        "domain_created_date": created_date_short,
+        "domain_expires_date": expires_date_short,
+        "domain_age_years": age_years,
+        "domain_registrar": registrar,
+    }
+
+
 def inspect_tls(hostname: str, port: int = 443, timeout: float = 6.0) -> dict[str, Any]:
     """Inspect TLS version, issuer org/CN, and days remaining until expiration."""
     ctx = ssl.create_default_context()
@@ -507,6 +647,11 @@ def fingerprint_web_stack(headers: dict[str, str], body: str) -> dict[str, Any]:
         }
     )[:5]
 
+    social_links: dict[str, str | None] = {}
+    for key, pat in SOCIAL_LINK_PATTERNS.items():
+        m = pat.search(body)
+        social_links[key] = m.group(0).rstrip("/") if m else None
+
     security_headers = {
         "hsts": "strict-transport-security" in headers,
         "csp": "content-security-policy" in headers,
@@ -527,6 +672,7 @@ def fingerprint_web_stack(headers: dict[str, str], body: str) -> dict[str, Any]:
         "has_pricing_page": has_pricing,
         "has_docs_page": has_docs,
         "public_emails": emails,
+        "social_links": social_links,
         "security_headers": security_headers,
     }
 
@@ -637,9 +783,10 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
     timeout = opts.timeout_seconds
 
     # Run independent network checks concurrently per domain
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=7) as pool:
         fut_home = pool.submit(fetch_http, base_url, timeout, 350_000, allow_loopback)
         fut_tls = pool.submit(inspect_tls, domain, 443, timeout) if (opts.include_tls and not opts.base_url_override) else None
+        fut_rdap = pool.submit(inspect_rdap, domain, timeout) if (opts.include_rdap and not opts.base_url_override) else None
         fut_mx = pool.submit(query_doh, domain, "MX", timeout) if (opts.include_dns and not opts.base_url_override) else None
         fut_txt = pool.submit(query_doh, domain, "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
         fut_ns = pool.submit(query_doh, domain, "NS", timeout) if (opts.include_dns and not opts.base_url_override) else None
@@ -653,6 +800,11 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
             home = fetch_http(f"https://www.{domain}", timeout)
 
         tls_info = fut_tls.result() if fut_tls else {"tls_ok": None, "tls_protocol": None, "tls_issuer": None, "tls_days_left": None, "tls_expiring_soon": False}
+        rdap_info = (
+            fut_rdap.result()
+            if fut_rdap
+            else {"domain_created_date": None, "domain_expires_date": None, "domain_age_years": None, "domain_registrar": None}
+        )
         dns_info = (
             inspect_dns_records(fut_mx.result(), fut_txt.result(), fut_ns.result(), fut_dmarc.result())
             if fut_mx and fut_txt and fut_ns and fut_dmarc
@@ -695,6 +847,10 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         "meta_description": web["meta_description"],
         "email_provider": dns_info["email_provider"],
         "dns_provider": dns_info["dns_provider"],
+        "domain_created_date": rdap_info["domain_created_date"],
+        "domain_expires_date": rdap_info["domain_expires_date"],
+        "domain_age_years": rdap_info["domain_age_years"],
+        "domain_registrar": rdap_info["domain_registrar"],
         "cdn_hosting": web["cdn_hosting"],
         "cms_ecommerce": web["cms_ecommerce"],
         "hidden_saas": dns_info["hidden_saas"],
@@ -716,6 +872,10 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
         "has_careers_page": web["has_careers_page"],
         "has_pricing_page": web["has_pricing_page"],
         "has_docs_page": web["has_docs_page"],
+        "linkedin_url": web["social_links"]["linkedin_url"],
+        "x_twitter_url": web["social_links"]["x_twitter_url"],
+        "github_url": web["social_links"]["github_url"],
+        "youtube_url": web["social_links"]["youtube_url"],
         "public_emails": web["public_emails"],
         "error": home["error"],
     }

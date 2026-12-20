@@ -28,6 +28,12 @@
       "description": "Check TLS protocol version, certificate issuer, and days until SSL expiry.",
       "default": true
     },
+    "includeRdap": {
+      "title": "Lookup Domain Age & Registrar (RDAP)",
+      "type": "boolean",
+      "description": "Query official RDAP registry data to detect domain creation date, age in years (startup vs. enterprise signal), and registrar.",
+      "default": true
+    },
     "flattenOutput": {
       "title": "Flatten Output for Clay / n8n / Google Sheets",
       "type": "boolean",
