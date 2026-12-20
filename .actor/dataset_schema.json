@@ -1,0 +1,46 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "Domain Intelligence Overview",
+      "transformation": {
+        "fields": [
+          "domain",
+          "http_status",
+          "email_provider",
+          "dns_provider",
+          "cdn_hosting",
+          "cms_ecommerce",
+          "hidden_saas_summary",
+          "web_tech_summary",
+          "security_score",
+          "dmarc_policy",
+          "tls_days_left",
+          "has_llms_txt",
+          "ai_readiness_score",
+          "page_title"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "domain": { "label": "Domain", "format": "text" },
+          "http_status": { "label": "HTTP", "format": "number" },
+          "email_provider": { "label": "Email Provider", "format": "text" },
+          "dns_provider": { "label": "DNS Host", "format": "text" },
+          "cdn_hosting": { "label": "CDN / Hosting", "format": "text" },
+          "cms_ecommerce": { "label": "CMS / Store", "format": "text" },
+          "hidden_saas_summary": { "label": "Hidden SaaS (DNS)", "format": "text" },
+          "web_tech_summary": { "label": "Web Tech Stack", "format": "text" },
+          "security_score": { "label": "Sec Score", "format": "number" },
+          "dmarc_policy": { "label": "DMARC", "format": "text" },
+          "tls_days_left": { "label": "SSL Days", "format": "number" },
+          "has_llms_txt": { "label": "llms.txt", "format": "boolean" },
+          "ai_readiness_score": { "label": "AI Score", "format": "number" },
+          "page_title": { "label": "Title", "format": "text" }
+        }
+      }
+    }
+  }
+}

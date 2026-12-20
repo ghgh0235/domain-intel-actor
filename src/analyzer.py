@@ -1,0 +1,658 @@
+"""Zero-dependency B2B Domain Tech Stack, DNS/Hidden SaaS, Security & AI-Readiness Engine.
+
+Built purely on the Python 3.12 standard library (urllib, ssl, socket, concurrent.futures)
+so execution overhead is near-zero (no headless browser / no residential proxies needed).
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import datetime as dt
+import html as html_lib
+import json
+import re
+import socket
+import ssl
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from typing import Any
+
+USER_AGENT = "Mozilla/5.0 (compatible; DomainIntelBot/1.0; +https://apify.com)"
+DOH_ENDPOINTS = (
+    "https://cloudflare-dns.com/dns-query",
+    "https://dns.google/resolve",
+)
+
+EMAIL_MX_PATTERNS: list[tuple[str, str]] = [
+    (r"aspmx\.l\.google\.com|googlemail\.com|smtp\.google\.com", "Google Workspace"),
+    (r"mail\.protection\.outlook\.com|olc\.protection\.outlook\.com", "Microsoft 365"),
+    (r"pphosted\.com", "Proofpoint"),
+    (r"mimecast\.com", "Mimecast"),
+    (r"zoho\.com|zoho\.eu", "Zoho Mail"),
+    (r"protonmail\.ch|mailsec\.protonmail\.ch", "Proton Mail"),
+    (r"messagingengine\.com", "Fastmail"),
+    (r"amazonaws\.com", "Amazon WorkMail / SES"),
+    (r"worksmobile\.com|naver\.com", "NAVER Works"),
+    (r"kakao\.com|daum\.net", "Kakao Work / Daum"),
+    (r"hiworks\.co\.kr", "Hiworks"),
+    (r"barracudanetworks\.com", "Barracuda"),
+    (r"yahoodns\.net", "Yahoo Mail"),
+    (r"improvmx\.com", "ImprovMX"),
+    (r"cloudflare\.net", "Cloudflare Email Routing"),
+]
+
+DNS_NS_PATTERNS: list[tuple[str, str]] = [
+    (r"cloudflare\.com", "Cloudflare"),
+    (r"awsdns-", "AWS Route 53"),
+    (r"googledomains\.com|google\.com", "Google Cloud DNS"),
+    (r"domaincontrol\.com", "GoDaddy"),
+    (r"registrar-servers\.com|namecheaphosting\.com", "Namecheap"),
+    (r"dnsone\.net|nsone\.net", "IBM NS1"),
+    (r"azure-dns\.", "Azure DNS"),
+    (r"vercel-dns\.com", "Vercel DNS"),
+    (r"digitalocean\.com", "DigitalOcean"),
+    (r"gabia\.co\.kr|gabia\.net", "Gabia"),
+    (r"cafe24\.com", "Cafe24"),
+    (r"dnspod\.net", "Tencent DNSPod"),
+]
+
+# Hidden SaaS detected via DNS TXT verification / SPF records
+TXT_SAAS_PATTERNS: list[tuple[str, str]] = [
+    (r"google-site-verification=", "Google Search Console / Workspace"),
+    (r"MS=ms\d+|include:spf\.protection\.outlook\.com", "Microsoft 365"),
+    (r"stripe-verification=", "Stripe"),
+    (r"hubspot-developer-verification=|include:\d+\.spf\d*\.hubspotemail\.net", "HubSpot"),
+    (r"salesforce|include:_spf\.salesforce\.com", "Salesforce"),
+    (r"atlassian-domain-verification=", "Atlassian (Jira/Confluence)"),
+    (r"slack-domain-verification=", "Slack"),
+    (r"notion-domain-verification=", "Notion"),
+    (r"miro-verification=", "Miro"),
+    (r"figma-domain-verification=", "Figma"),
+    (r"openai-domain-verification=", "OpenAI"),
+    (r"anthropic-domain-verification=", "Anthropic"),
+    (r"zoom_verify|ZOOM_verify", "Zoom"),
+    (r"docusign=", "DocuSign"),
+    (r"zendesk|include:mail\.zendesk\.com", "Zendesk"),
+    (r"intercom|include:mail\.intercom\.io", "Intercom"),
+    (r"sendgrid\.net", "SendGrid"),
+    (r"mailgun\.org", "Mailgun"),
+    (r"spf\.mtasv\.net|pm_bounces", "Postmark"),
+    (r"amazonses\.com", "Amazon SES"),
+    (r"servers\.mcsv\.net|mandrillapp\.com", "Mailchimp / Mandrill"),
+    (r"klaviyo", "Klaviyo"),
+    (r"apple-domain-verification=", "Apple Business"),
+    (r"facebook-domain-verification=", "Meta Business"),
+    (r"docker-verification=", "Docker"),
+    (r"linear-domain-verification=", "Linear"),
+    (r"vercel-domain-verification=", "Vercel"),
+    (r"netlify", "Netlify"),
+    (r"canva-site-verification=", "Canva"),
+    (r"brevo|sendinblue", "Brevo"),
+    (r"resend\.com", "Resend"),
+]
+
+# Web tech stack fingerprints from HTML + HTTP headers
+WEB_TECH_PATTERNS: list[tuple[str, str, str]] = [
+    # (category, name, regex on lowercased headers+html)
+    ("Framework", "Next.js", r"__next_data__|/_next/static|x-powered-by:\s*next\.js"),
+    ("Framework", "Nuxt", r"__nuxt__|/_nuxt/"),
+    ("Framework", "Astro", r"astro-island|generator\"?\s+content=\"?astro"),
+    ("Framework", "React", r"react-dom|data-reactroot|__reactfiber"),
+    ("Framework", "Vue.js", r"data-v-[a-f0-9]{6,}|vue\.runtime"),
+    ("Framework", "Svelte", r"svelte-|__sveltekit"),
+    ("CMS", "WordPress", r"/wp-content/|/wp-includes/|generator\"?\s+content=\"?wordpress"),
+    ("CMS", "Webflow", r"webflow\.com|data-wf-site|data-wf-page"),
+    ("CMS", "Framer", r"framerusercontent\.com|generator\"?\s+content=\"?framer"),
+    ("CMS", "Ghost", r"generator\"?\s+content=\"?ghost|ghost-portal"),
+    ("CMS", "Wix", r"static\.wixstatic\.com|x-wix-request-id"),
+    ("CMS", "Squarespace", r"static1\.squarespace\.com|squarespace\.com"),
+    ("CMS", "Imweb", r"imweb\.me|cdn\.imweb\.me"),
+    ("E-commerce", "Shopify", r"cdn\.shopify\.com|x-shopid|shopify\.theme"),
+    ("E-commerce", "WooCommerce", r"/wp-content/plugins/woocommerce|wc-blocks-|woocommerce-js"),
+    ("E-commerce", "Cafe24", r"cafe24\.com|ec-img\.cafe24|cafe24img\.com"),
+    ("E-commerce", "BigCommerce", r"bigcommerce\.com|cdn11\.bigcommerce"),
+    ("E-commerce", "Magento", r"mage/cookies|x-magento"),
+    ("Payments", "Stripe", r"js\.stripe\.com|stripe-js"),
+    ("Payments", "Paddle", r"cdn\.paddle\.com"),
+    ("Payments", "Lemon Squeezy", r"lemonsqueezy\.com"),
+    ("Payments", "Toss Payments", r"js\.tosspayments\.com"),
+    ("Analytics", "Google Analytics 4", r"googletagmanager\.com/gtag/js|g-[a-z0-9]{8,}"),
+    ("Analytics", "Google Tag Manager", r"googletagmanager\.com/gtm\.js|gtm-[a-z0-9]{5,}"),
+    ("Analytics", "PostHog", r"posthog\.com|us\.i\.posthog|eu\.i\.posthog"),
+    ("Analytics", "Mixpanel", r"cdn\.mxpnl\.com|mixpanel"),
+    ("Analytics", "Segment", r"cdn\.segment\.com/analytics"),
+    ("Analytics", "Plausible", r"plausible\.io/js/"),
+    ("Analytics", "Hotjar", r"static\.hotjar\.com"),
+    ("Analytics", "Microsoft Clarity", r"clarity\.ms/tag/"),
+    ("Ads", "Meta Pixel", r"connect\.facebook\.net/.*/fbevents\.js|fbq\("),
+    ("Ads", "LinkedIn Insight", r"snap\.licdn\.com/li\.lms-analytics"),
+    ("Ads", "TikTok Pixel", r"analytics\.tiktok\.com"),
+    ("Support/CRM", "Intercom", r"widget\.intercom\.io|intercomsettings"),
+    ("Support/CRM", "HubSpot", r"js\.hs-scripts\.com|hs-analytics"),
+    ("Support/CRM", "Zendesk", r"static\.zdassets\.com"),
+    ("Support/CRM", "Crisp", r"client\.crisp\.chat"),
+    ("Support/CRM", "Channel.io", r"cdn\.channel\.io"),
+    ("Observability", "Sentry", r"browser\.sentry-cdn\.com|sentry\.io"),
+    ("Observability", "Datadog RUM", r"datadoghq-browser-agent"),
+]
+
+CDN_HEADER_PATTERNS: list[tuple[str, str]] = [
+    (r"cf-ray:|server:\s*cloudflare", "Cloudflare"),
+    (r"x-vercel-id:|server:\s*vercel", "Vercel"),
+    (r"x-amz-cf-id:|via:.*cloudfront", "AWS CloudFront"),
+    (r"x-served-by:.*cache-|fastly", "Fastly"),
+    (r"x-nf-request-id:|server:\s*netlify", "Netlify"),
+    (r"akamai|x-akamai", "Akamai"),
+    (r"x-github-request-id:|server:\s*github\.com", "GitHub Pages"),
+    (r"fly-request-id:", "Fly.io"),
+    (r"x-render-origin-server:", "Render"),
+    (r"server:\s*shopify", "Shopify Edge"),
+]
+
+AI_BOTS = ("GPTBot", "ClaudeBot", "anthropic-ai", "PerplexityBot", "Google-Extended")
+TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
+META_DESC_RE = re.compile(
+    r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']|'
+    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']description["\']',
+    re.I,
+)
+EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+
+
+@dataclass(frozen=True)
+class AnalysisOptions:
+    include_dns: bool = True
+    include_ai_readiness: bool = True
+    include_tls: bool = True
+    flatten_output: bool = True
+    timeout_seconds: float = 8.0
+    base_url_override: str | None = None  # For deterministic local testing
+
+
+def normalize_domain(raw: str) -> str:
+    """Extract clean lowercase hostname from a domain, URL, or email string."""
+    val = raw.strip().lower()
+    if not val:
+        return ""
+    if "@" in val and "://" not in val and "/" not in val:
+        val = val.split("@", 1)[1]
+    if "://" not in val:
+        val = f"https://{val}"
+    parsed = urllib.parse.urlparse(val)
+    host = (parsed.hostname or "").strip(".")
+    if host.startswith("www.") and host.count(".") >= 2:
+        host = host[4:]
+    return host
+
+
+def _open_url(req: urllib.request.Request, timeout: float):
+    """Bypass system proxy only for local loopback test endpoints."""
+    host = urllib.parse.urlparse(req.full_url).hostname
+    if host in ("127.0.0.1", "localhost", "::1"):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def fetch_http(url: str, timeout: float = 8.0, max_bytes: int = 350_000) -> dict[str, Any]:
+    """Fetch a URL and capture status, final URL, response headers, body snippet, and TTFB."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+        },
+        method="GET",
+    )
+    start = time.perf_counter()
+    try:
+        with _open_url(req, timeout=timeout) as resp:
+            body = resp.read(max_bytes).decode("utf-8", errors="replace")
+            elapsed = round((time.perf_counter() - start) * 1000.0, 1)
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            return {
+                "ok": True,
+                "status": resp.status,
+                "final_url": resp.geturl(),
+                "headers": headers,
+                "body": body,
+                "ttfb_ms": elapsed,
+                "error": None,
+            }
+    except urllib.error.HTTPError as err:
+        elapsed = round((time.perf_counter() - start) * 1000.0, 1)
+        try:
+            body = err.read(max_bytes).decode("utf-8", errors="replace")
+        except Exception:
+            body = ""
+        headers = {k.lower(): v for k, v in err.headers.items()} if err.headers else {}
+        return {
+            "ok": False,
+            "status": err.code,
+            "final_url": err.geturl() if hasattr(err, "geturl") else url,
+            "headers": headers,
+            "body": body,
+            "ttfb_ms": elapsed,
+            "error": f"HTTP {err.code}",
+        }
+    except Exception as exc:
+        elapsed = round((time.perf_counter() - start) * 1000.0, 1)
+        return {
+            "ok": False,
+            "status": None,
+            "final_url": url,
+            "headers": {},
+            "body": "",
+            "ttfb_ms": elapsed,
+            "error": str(exc)[:140],
+        }
+
+
+def query_doh(name: str, record_type: str, timeout: float = 6.0) -> list[str]:
+    """Query DNS records via DNS-over-HTTPS JSON API (Cloudflare with Google fallback)."""
+    qs = urllib.parse.urlencode({"name": name, "type": record_type})
+    for endpoint in DOH_ENDPOINTS:
+        req = urllib.request.Request(
+            f"{endpoint}?{qs}",
+            headers={"Accept": "application/dns-json", "User-Agent": USER_AGENT},
+        )
+        try:
+            with _open_url(req, timeout=timeout) as resp:
+                data = json.loads(resp.read(100_000).decode("utf-8", errors="replace"))
+                answers = data.get("Answer") or []
+                values = []
+                for ans in answers:
+                    raw_val = str(ans.get("data", "")).strip()
+                    if raw_val:
+                        # Remove wrapping quotes from TXT records
+                        if raw_val.startswith('"') and raw_val.endswith('"'):
+                            raw_val = raw_val[1:-1].replace('" "', "")
+                        values.append(raw_val)
+                return values
+        except Exception:
+            continue
+    return []
+
+
+def inspect_dns_records(
+    mx_records: list[str],
+    txt_records: list[str],
+    ns_records: list[str],
+    dmarc_records: list[str],
+) -> dict[str, Any]:
+    """Pure parser converting raw DNS records into B2B intelligence signals."""
+    mx_blob = "\n".join(mx_records).lower()
+    ns_blob = "\n".join(ns_records).lower()
+    txt_blob = "\n".join(txt_records)
+
+    email_provider = "Unknown / Custom"
+    if not mx_records:
+        email_provider = "No MX Record"
+    else:
+        for pat, name in EMAIL_MX_PATTERNS:
+            if re.search(pat, mx_blob, re.I):
+                email_provider = name
+                break
+
+    dns_provider = "Unknown / Custom"
+    for pat, name in DNS_NS_PATTERNS:
+        if re.search(pat, ns_blob, re.I):
+            dns_provider = name
+            break
+
+    hidden_saas: list[str] = []
+    for pat, saas_name in TXT_SAAS_PATTERNS:
+        if re.search(pat, txt_blob, re.I) and saas_name not in hidden_saas:
+            hidden_saas.append(saas_name)
+
+    spf_record = next((r for r in txt_records if r.lower().startswith("v=spf1")), None)
+    spf_status = "missing"
+    if spf_record:
+        if "-all" in spf_record.lower():
+            spf_status = "strict (-all)"
+        elif "~all" in spf_record.lower():
+            spf_status = "softfail (~all)"
+        else:
+            spf_status = "permissive"
+
+    dmarc_record = next((r for r in dmarc_records if "v=dmarc1" in r.lower()), None)
+    dmarc_policy = "missing"
+    if dmarc_record:
+        m = re.search(r"\bp=(reject|quarantine|none)\b", dmarc_record, re.I)
+        dmarc_policy = m.group(1).lower() if m else "present"
+
+    return {
+        "email_provider": email_provider,
+        "dns_provider": dns_provider,
+        "hidden_saas": hidden_saas,
+        "spf_status": spf_status,
+        "dmarc_policy": dmarc_policy,
+        "mx_count": len(mx_records),
+        "ns_records": ns_records[:4],
+    }
+
+
+def inspect_tls(hostname: str, port: int = 443, timeout: float = 6.0) -> dict[str, Any]:
+    """Inspect TLS version, issuer org/CN, and days remaining until expiration."""
+    ctx = ssl.create_default_context()
+    try:
+        with socket.create_connection((hostname, port), timeout=timeout) as sock:
+            with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
+                cert = ssock.getpeercert() or {}
+                protocol = ssock.version()
+                issuer_parts = dict(x[0] for x in cert.get("issuer", ()) if x)
+                issuer = issuer_parts.get("organizationName") or issuer_parts.get("commonName") or "Unknown"
+                not_after = cert.get("notAfter")
+                days_left = None
+                if not_after:
+                    exp = dt.datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=dt.timezone.utc)
+                    days_left = int((exp - dt.datetime.now(dt.timezone.utc)).total_seconds() // 86400)
+                return {
+                    "tls_ok": True,
+                    "tls_protocol": protocol,
+                    "tls_issuer": issuer,
+                    "tls_days_left": days_left,
+                    "tls_expiring_soon": bool(days_left is not None and days_left < 30),
+                }
+    except Exception as exc:
+        return {
+            "tls_ok": False,
+            "tls_protocol": None,
+            "tls_issuer": None,
+            "tls_days_left": None,
+            "tls_expiring_soon": False,
+            "tls_error": str(exc)[:100],
+        }
+
+
+def fingerprint_web_stack(headers: dict[str, str], body: str) -> dict[str, Any]:
+    """Extract CDN/hosting, web tech stack, CMS/e-commerce, metadata, and sales links."""
+    header_text = "\n".join(f"{k}: {v}" for k, v in headers.items())
+    combined = f"{header_text}\n{body}".lower()
+
+    cdn_hosting = "Unknown / Self-Hosted"
+    for pat, name in CDN_HEADER_PATTERNS:
+        if re.search(pat, header_text.lower(), re.I):
+            cdn_hosting = name
+            break
+
+    detected: list[str] = []
+    cms_ecom: list[str] = []
+    analytics_ads: list[str] = []
+    for category, name, pat in WEB_TECH_PATTERNS:
+        if re.search(pat, combined, re.I):
+            if name not in detected:
+                detected.append(name)
+            if category in ("CMS", "E-commerce") and name not in cms_ecom:
+                cms_ecom.append(name)
+            if category in ("Analytics", "Ads") and name not in analytics_ads:
+                analytics_ads.append(name)
+
+    title_m = TITLE_RE.search(body)
+    page_title = re.sub(r"\s+", " ", html_lib.unescape(title_m.group(1))).strip()[:140] if title_m else ""
+    desc_m = META_DESC_RE.search(body)
+    meta_desc = ""
+    if desc_m:
+        raw_desc = desc_m.group(1) or desc_m.group(2) or ""
+        meta_desc = re.sub(r"\s+", " ", html_lib.unescape(raw_desc)).strip()[:220]
+
+    has_json_ld = bool(re.search(r'type=["\']application/ld\+json["\']', body, re.I))
+
+    # Sales & outreach signals from homepage links
+    lower_body = body.lower()
+    has_careers = bool(re.search(r'href=["\'][^"\']*(/careers|/jobs|greenhouse\.io|lever\.co|ashbyhq\.com)', lower_body))
+    has_pricing = bool(re.search(r'href=["\'][^"\']*/pricing', lower_body))
+    has_docs = bool(re.search(r'href=["\'][^"\']*(/docs|docs\.|developers\.)', lower_body))
+
+    emails = sorted(
+        {
+            e.lower()
+            for e in EMAIL_RE.findall(body)
+            if not e.lower().endswith((".png", ".jpg", ".svg", ".webp", ".css", ".js"))
+            and not re.match(r"^[0-9a-f]{20,}@", e.lower())
+            and not any(noise in e.lower().split("@", 1)[1] for noise in ("sentry.io", "errors.", "ingest.", "example.", "wixpress.com"))
+        }
+    )[:5]
+
+    security_headers = {
+        "hsts": "strict-transport-security" in headers,
+        "csp": "content-security-policy" in headers,
+        "x_frame_options": "x-frame-options" in headers,
+        "x_content_type_options": "x-content-type-options" in headers,
+        "referrer_policy": "referrer-policy" in headers,
+    }
+
+    return {
+        "cdn_hosting": cdn_hosting,
+        "web_technologies": detected,
+        "cms_ecommerce": ", ".join(cms_ecom) if cms_ecom else "Custom / None Detected",
+        "analytics_ads": analytics_ads,
+        "page_title": page_title,
+        "meta_description": meta_desc,
+        "has_json_ld": has_json_ld,
+        "has_careers_page": has_careers,
+        "has_pricing_page": has_pricing,
+        "has_docs_page": has_docs,
+        "public_emails": emails,
+        "security_headers": security_headers,
+    }
+
+
+def parse_robots_ai_policy(robots_txt: str) -> dict[str, str]:
+    """Parse robots.txt for AI crawler allow/disallow directives."""
+    if not robots_txt.strip():
+        return {bot: "allowed (no robots.txt)" for bot in AI_BOTS}
+
+    blocks: dict[str, list[str]] = {}
+    current_agents: list[str] = []
+    for raw_line in robots_txt.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line or ":" not in line:
+            continue
+        key, val = [p.strip() for p in line.split(":", 1)]
+        kl = key.lower()
+        if kl == "user-agent":
+            if current_agents and any(blocks.get(a) for a in current_agents):
+                current_agents = [val.lower()]
+            else:
+                current_agents.append(val.lower())
+            blocks.setdefault(val.lower(), [])
+        elif kl in ("disallow", "allow") and current_agents:
+            for ag in current_agents:
+                blocks.setdefault(ag, []).append(f"{kl}:{val}")
+
+    policy: dict[str, str] = {}
+    wildcard_rules = blocks.get("*", [])
+    for bot in AI_BOTS:
+        rules = blocks.get(bot.lower(), wildcard_rules)
+        if any(r == "disallow:/" for r in rules):
+            policy[bot] = "blocked"
+        elif any(r.startswith("disallow:") and len(r) > len("disallow:") for r in rules):
+            policy[bot] = "partial"
+        else:
+            policy[bot] = "allowed"
+    return policy
+
+
+def compute_scores(
+    dns_info: dict[str, Any],
+    tls_info: dict[str, Any],
+    sec_headers: dict[str, bool],
+    has_llms_txt: bool,
+    has_json_ld: bool,
+    ai_bot_policy: dict[str, str],
+) -> tuple[int, int]:
+    """Compute transparent 0-100 Security Score and 0-100 AI-Readiness Score."""
+    sec = 0
+    if tls_info.get("tls_ok"):
+        sec += 25
+        if tls_info.get("tls_protocol") == "TLSv1.3":
+            sec += 5
+        if not tls_info.get("tls_expiring_soon"):
+            sec += 5
+    if dns_info.get("spf_status") == "strict (-all)":
+        sec += 15
+    elif dns_info.get("spf_status") in ("softfail (~all)", "permissive"):
+        sec += 10
+    dmarc = dns_info.get("dmarc_policy")
+    if dmarc == "reject":
+        sec += 25
+    elif dmarc == "quarantine":
+        sec += 18
+    elif dmarc == "none":
+        sec += 8
+    sec += sum(5 for present in sec_headers.values() if present)  # up to 25
+
+    ai = 0
+    if has_llms_txt:
+        ai += 40
+    if has_json_ld:
+        ai += 20
+    bot_points = 0.0
+    for v in ai_bot_policy.values():
+        if v.startswith("allowed"):
+            bot_points += 1.0
+        elif v == "partial":
+            bot_points += 0.85
+    ai += int(round((bot_points / max(1, len(AI_BOTS))) * 40))
+
+    return min(100, sec), min(100, ai)
+
+
+def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> dict[str, Any]:
+    """Run full lightweight B2B intelligence audit on a single domain."""
+    opts = options or AnalysisOptions()
+    domain = normalize_domain(raw_domain)
+    checked_at = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    if not domain:
+        return {"input": raw_domain, "domain": "", "error": "Invalid or empty domain", "checked_at_utc": checked_at}
+
+    base_url = opts.base_url_override.rstrip("/") if opts.base_url_override else f"https://{domain}"
+    timeout = opts.timeout_seconds
+
+    # Run independent network checks concurrently per domain
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        fut_home = pool.submit(fetch_http, base_url, timeout)
+        fut_tls = pool.submit(inspect_tls, domain, 443, timeout) if (opts.include_tls and not opts.base_url_override) else None
+        fut_mx = pool.submit(query_doh, domain, "MX", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_txt = pool.submit(query_doh, domain, "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_ns = pool.submit(query_doh, domain, "NS", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_dmarc = pool.submit(query_doh, f"_dmarc.{domain}", "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
+        fut_robots = pool.submit(fetch_http, f"{base_url}/robots.txt", timeout, 64_000) if opts.include_ai_readiness else None
+        fut_llms = pool.submit(fetch_http, f"{base_url}/llms.txt", timeout, 64_000) if opts.include_ai_readiness else None
+
+        home = fut_home.result()
+        # Fallback to www. if apex failed to connect
+        if home["status"] is None and not opts.base_url_override:
+            home = fetch_http(f"https://www.{domain}", timeout)
+
+        tls_info = fut_tls.result() if fut_tls else {"tls_ok": None, "tls_protocol": None, "tls_issuer": None, "tls_days_left": None, "tls_expiring_soon": False}
+        dns_info = (
+            inspect_dns_records(fut_mx.result(), fut_txt.result(), fut_ns.result(), fut_dmarc.result())
+            if fut_mx and fut_txt and fut_ns and fut_dmarc
+            else {
+                "email_provider": "Skipped",
+                "dns_provider": "Skipped",
+                "hidden_saas": [],
+                "spf_status": "skipped",
+                "dmarc_policy": "skipped",
+                "mx_count": 0,
+                "ns_records": [],
+            }
+        )
+        robots_res = fut_robots.result() if fut_robots else None
+        llms_res = fut_llms.result() if fut_llms else None
+
+    web = fingerprint_web_stack(home["headers"], home["body"])
+    robots_body = robots_res["body"] if (robots_res and robots_res["status"] == 200) else ""
+    ai_bot_policy = parse_robots_ai_policy(robots_body) if opts.include_ai_readiness else {}
+
+    has_llms_txt = bool(
+        llms_res
+        and llms_res["status"] == 200
+        and len(llms_res["body"].strip()) >= 20
+        and "<html" not in llms_res["body"][:200].lower()
+    )
+    llms_txt_bytes = len(llms_res["body"].encode("utf-8")) if has_llms_txt and llms_res else 0
+
+    sec_score, ai_score = compute_scores(
+        dns_info, tls_info, web["security_headers"], has_llms_txt, web["has_json_ld"], ai_bot_policy
+    )
+
+    result: dict[str, Any] = {
+        "domain": domain,
+        "final_url": home["final_url"],
+        "http_status": home["status"],
+        "ttfb_ms": home["ttfb_ms"],
+        "checked_at_utc": checked_at,
+        "page_title": web["page_title"],
+        "meta_description": web["meta_description"],
+        "email_provider": dns_info["email_provider"],
+        "dns_provider": dns_info["dns_provider"],
+        "cdn_hosting": web["cdn_hosting"],
+        "cms_ecommerce": web["cms_ecommerce"],
+        "hidden_saas": dns_info["hidden_saas"],
+        "web_technologies": web["web_technologies"],
+        "analytics_ads": web["analytics_ads"],
+        "security_score": sec_score,
+        "spf_status": dns_info["spf_status"],
+        "dmarc_policy": dns_info["dmarc_policy"],
+        "tls_protocol": tls_info.get("tls_protocol"),
+        "tls_issuer": tls_info.get("tls_issuer"),
+        "tls_days_left": tls_info.get("tls_days_left"),
+        "tls_expiring_soon": tls_info.get("tls_expiring_soon", False),
+        "security_headers": web["security_headers"],
+        "has_llms_txt": has_llms_txt,
+        "llms_txt_bytes": llms_txt_bytes,
+        "has_json_ld": web["has_json_ld"],
+        "ai_bot_policy": ai_bot_policy,
+        "ai_readiness_score": ai_score,
+        "has_careers_page": web["has_careers_page"],
+        "has_pricing_page": web["has_pricing_page"],
+        "has_docs_page": web["has_docs_page"],
+        "public_emails": web["public_emails"],
+        "error": home["error"],
+    }
+
+    if opts.flatten_output:
+        result["hidden_saas_summary"] = ", ".join(dns_info["hidden_saas"])
+        result["web_tech_summary"] = ", ".join(web["web_technologies"])
+        result["analytics_ads_summary"] = ", ".join(web["analytics_ads"])
+        result["public_emails_summary"] = ", ".join(web["public_emails"])
+        result["gptbot_policy"] = ai_bot_policy.get("GPTBot", "unknown")
+        result["claudebot_policy"] = ai_bot_policy.get("ClaudeBot", "unknown")
+
+    return result
+
+
+def analyze_domains_batch(
+    raw_domains: list[str],
+    options: AnalysisOptions | None = None,
+    max_concurrency: int = 10,
+) -> list[dict[str, Any]]:
+    """Deduplicate and analyze a batch of domains concurrently, preserving input order."""
+    opts = options or AnalysisOptions()
+    seen: set[str] = set()
+    unique_domains: list[str] = []
+    for raw in raw_domains:
+        norm = normalize_domain(raw)
+        if norm and norm not in seen:
+            seen.add(norm)
+            unique_domains.append(norm)
+
+    if not unique_domains:
+        return []
+
+    workers = max(1, min(25, int(max_concurrency), len(unique_domains)))
+    ordered: dict[str, dict[str, Any]] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        future_map = {pool.submit(analyze_domain, d, opts): d for d in unique_domains}
+        for fut in concurrent.futures.as_completed(future_map):
+            dom = future_map[fut]
+            ordered[dom] = fut.result()
+
+    return [ordered[d] for d in unique_domains]

@@ -1,0 +1,55 @@
+{
+  "title": "Domain Tech Stack, Security & AI-Readiness Intel Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "domains": {
+      "title": "Target Domains or URLs",
+      "type": "array",
+      "description": "List of company domains or URLs to enrich (e.g. 'stripe.com', 'https://linear.app/pricing'). Duplicates and paths are normalized automatically.",
+      "editor": "stringList",
+      "prefill": ["stripe.com", "shopify.com", "linear.app"]
+    },
+    "includeDns": {
+      "title": "Inspect DNS (MX, TXT Hidden SaaS, NS, DMARC)",
+      "type": "boolean",
+      "description": "Query DNS-over-HTTPS to detect email provider (Google Workspace / Microsoft 365), DNS host, SPF/DMARC security, and hidden internal SaaS verification records.",
+      "default": true
+    },
+    "includeAiReadiness": {
+      "title": "Audit AI-Readiness (llms.txt & AI Bot Rules)",
+      "type": "boolean",
+      "description": "Check for /llms.txt, JSON-LD structured data, and robots.txt rules for GPTBot, ClaudeBot, PerplexityBot, and Google-Extended.",
+      "default": true
+    },
+    "includeTls": {
+      "title": "Inspect TLS Certificate & Expiry",
+      "type": "boolean",
+      "description": "Check TLS protocol version, certificate issuer, and days until SSL expiry.",
+      "default": true
+    },
+    "flattenOutput": {
+      "title": "Flatten Output for Clay / n8n / Google Sheets",
+      "type": "boolean",
+      "description": "Keep top-level fields flat (comma-joined lists alongside structured fields) for zero-code CSV/Clay/n8n column mapping.",
+      "default": true
+    },
+    "maxConcurrency": {
+      "title": "Max Concurrent Domains",
+      "type": "integer",
+      "description": "Number of domains analyzed in parallel (1-25). Lightweight HTTP/DoH uses minimal compute.",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 25
+    },
+    "timeoutSeconds": {
+      "title": "Request Timeout (Seconds)",
+      "type": "integer",
+      "description": "Per-network-request timeout in seconds.",
+      "default": 8,
+      "minimum": 3,
+      "maximum": 30
+    }
+  },
+  "required": ["domains"]
+}
