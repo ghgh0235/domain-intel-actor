@@ -9,6 +9,7 @@ from __future__ import annotations
 import concurrent.futures
 import datetime as dt
 import html as html_lib
+import ipaddress
 import json
 import re
 import socket
@@ -188,16 +189,104 @@ def normalize_domain(raw: str) -> str:
     return host
 
 
-def _open_url(req: urllib.request.Request, timeout: float):
-    """Bypass system proxy only for local loopback test endpoints."""
-    host = urllib.parse.urlparse(req.full_url).hostname
-    if host in ("127.0.0.1", "localhost", "::1"):
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        return opener.open(req, timeout=timeout)
-    return urllib.request.urlopen(req, timeout=timeout)
+BLOCKED_HOST_SUFFIXES = (".local", ".internal", ".localhost", ".lan", ".home.arpa")
+MAX_REDIRECTS = 5
 
 
-def fetch_http(url: str, timeout: float = 8.0, max_bytes: int = 350_000) -> dict[str, Any]:
+def _is_non_public_ip(ip_str: str) -> bool:
+    """Return True if IP address is private, loopback, link-local, multicast, or reserved."""
+    try:
+        ip = ipaddress.ip_address(ip_str.strip("[]"))
+    except ValueError:
+        return False
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_public_host(host: str) -> tuple[bool, str | None]:
+    """Validate that a target hostname/IP is public and safe against SSRF."""
+    h = (host or "").strip().lower().strip(".")
+    if not h:
+        return False, "Empty host"
+    if h == "localhost" or any(h.endswith(sfx) for sfx in BLOCKED_HOST_SUFFIXES):
+        return False, f"Blocked local/internal host: {h}"
+
+    # Direct IP literal check (IPv4/IPv6 including cloud metadata 169.254.169.254)
+    clean_ip = h.strip("[]")
+    try:
+        ipaddress.ip_address(clean_ip)
+        if _is_non_public_ip(clean_ip):
+            return False, f"Blocked non-public IP: {clean_ip}"
+        return True, None
+    except ValueError:
+        pass
+
+    # DNS resolution check (blocks domains resolving to internal/metadata IPs)
+    try:
+        infos = socket.getaddrinfo(h, None, proto=socket.IPPROTO_TCP)
+        for info in infos:
+            resolved_ip = info[4][0]
+            if _is_non_public_ip(resolved_ip):
+                return False, f"Blocked host resolving to non-public IP: {resolved_ip}"
+    except socket.gaierror:
+        # Let downstream HTTP/DoH report reachability cleanly when offline/unresolvable
+        pass
+    except Exception:
+        pass
+
+    return True, None
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Enforce http/https scheme and public-host SSRF checks on every redirect hop."""
+
+    def __init__(self, allow_loopback: bool = False) -> None:
+        super().__init__()
+        self.allow_loopback = allow_loopback
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme not in ("http", "https"):
+            raise urllib.error.URLError(f"Blocked unsafe redirect scheme: {parsed.scheme}")
+        if not self.allow_loopback:
+            ok, reason = validate_public_host(parsed.hostname or "")
+            if not ok:
+                raise urllib.error.URLError(f"SSRF redirect blocked: {reason}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open_url(req: urllib.request.Request, timeout: float, allow_loopback: bool = False):
+    """Open URL with SSRF redirect protection; bypass proxy only for local test override."""
+    parsed = urllib.parse.urlparse(req.full_url)
+    if parsed.scheme not in ("http", "https"):
+        raise urllib.error.URLError(f"Blocked unsupported URL scheme: {parsed.scheme}")
+
+    host = parsed.hostname or ""
+    if not allow_loopback:
+        ok, reason = validate_public_host(host)
+        if not ok:
+            raise urllib.error.URLError(f"SSRF blocked: {reason}")
+
+    redirect_handler = _SafeRedirectHandler(allow_loopback=allow_loopback)
+    if allow_loopback and host in ("127.0.0.1", "localhost", "::1"):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), redirect_handler)
+    else:
+        opener = urllib.request.build_opener(redirect_handler)
+    return opener.open(req, timeout=timeout)
+
+
+def fetch_http(
+    url: str,
+    timeout: float = 8.0,
+    max_bytes: int = 350_000,
+    allow_loopback: bool = False,
+) -> dict[str, Any]:
     """Fetch a URL and capture status, final URL, response headers, body snippet, and TTFB."""
     req = urllib.request.Request(
         url,
@@ -210,7 +299,7 @@ def fetch_http(url: str, timeout: float = 8.0, max_bytes: int = 350_000) -> dict
     )
     start = time.perf_counter()
     try:
-        with _open_url(req, timeout=timeout) as resp:
+        with _open_url(req, timeout=timeout, allow_loopback=allow_loopback) as resp:
             body = resp.read(max_bytes).decode("utf-8", errors="replace")
             elapsed = round((time.perf_counter() - start) * 1000.0, 1)
             headers = {k.lower(): v for k, v in resp.headers.items()}
@@ -531,19 +620,32 @@ def analyze_domain(raw_domain: str, options: AnalysisOptions | None = None) -> d
     if not domain:
         return {"input": raw_domain, "domain": "", "error": "Invalid or empty domain", "checked_at_utc": checked_at}
 
+    allow_loopback = bool(opts.base_url_override)
+    if not allow_loopback:
+        is_safe, reason = validate_public_host(domain)
+        if not is_safe:
+            return {
+                "domain": domain,
+                "final_url": None,
+                "http_status": None,
+                "ttfb_ms": 0.0,
+                "checked_at_utc": checked_at,
+                "error": f"Blocked unsafe target (SSRF protection): {reason}",
+            }
+
     base_url = opts.base_url_override.rstrip("/") if opts.base_url_override else f"https://{domain}"
     timeout = opts.timeout_seconds
 
     # Run independent network checks concurrently per domain
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        fut_home = pool.submit(fetch_http, base_url, timeout)
+        fut_home = pool.submit(fetch_http, base_url, timeout, 350_000, allow_loopback)
         fut_tls = pool.submit(inspect_tls, domain, 443, timeout) if (opts.include_tls and not opts.base_url_override) else None
         fut_mx = pool.submit(query_doh, domain, "MX", timeout) if (opts.include_dns and not opts.base_url_override) else None
         fut_txt = pool.submit(query_doh, domain, "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
         fut_ns = pool.submit(query_doh, domain, "NS", timeout) if (opts.include_dns and not opts.base_url_override) else None
         fut_dmarc = pool.submit(query_doh, f"_dmarc.{domain}", "TXT", timeout) if (opts.include_dns and not opts.base_url_override) else None
-        fut_robots = pool.submit(fetch_http, f"{base_url}/robots.txt", timeout, 64_000) if opts.include_ai_readiness else None
-        fut_llms = pool.submit(fetch_http, f"{base_url}/llms.txt", timeout, 64_000) if opts.include_ai_readiness else None
+        fut_robots = pool.submit(fetch_http, f"{base_url}/robots.txt", timeout, 64_000, allow_loopback) if opts.include_ai_readiness else None
+        fut_llms = pool.submit(fetch_http, f"{base_url}/llms.txt", timeout, 64_000, allow_loopback) if opts.include_ai_readiness else None
 
         home = fut_home.result()
         # Fallback to www. if apex failed to connect
