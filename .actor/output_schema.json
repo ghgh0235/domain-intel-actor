@@ -1,0 +1,26 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Domain Intelligence Output",
+  "description": "Structured B2B domain tech stack, email provider, hidden DNS SaaS, security score, and AI-readiness dataset outputs.",
+  "type": "object",
+  "properties": {
+    "overview": {
+      "type": "string",
+      "title": "Domain Intelligence Overview (JSON)",
+      "description": "Flattened overview records ready for Clay, n8n, Make, and AI agents.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    },
+    "fullDatasetJson": {
+      "type": "string",
+      "title": "Full Dataset (JSON)",
+      "description": "Complete JSON dataset containing all fields including structured arrays and AI bot policies.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?format=json"
+    },
+    "fullDatasetCsv": {
+      "type": "string",
+      "title": "Full Dataset (CSV)",
+      "description": "Flat CSV export ready for Google Sheets, Excel, and CRM import.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?format=csv"
+    }
+  }
+}
